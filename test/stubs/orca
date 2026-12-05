@@ -17,7 +17,7 @@ case "$1 ${2:-}" in
   "worktree show") cat "$ORCA_STUB/current.json" ;;
   "worktree list")
     repo=$(flag --repo "$@")
-    if [ -f "$ORCA_STUB/list-${repo#id:}.json" ]; then cat "$ORCA_STUB/list-${repo#id:}.json"; else cat "$ORCA_STUB/list.json"; fi
+    cat "$ORCA_STUB/list-${repo#id:}.json"
     ;;
   "worktree rm") [ ! -f "$ORCA_STUB/rm-fails" ] || { jq -Rc '{ok: false, error: {message: .}}' "$ORCA_STUB/rm-fails"; exit 1; } ;;
   "worktree create")

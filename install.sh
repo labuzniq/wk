@@ -114,3 +114,27 @@ done < "$kit/plugins.txt"
 
 mkdir -p "$HOME/.local/bin"
 link "$kit/bin/wk" "$HOME/.local/bin/wk"
+
+automation="Worktree cleanup"
+marker="$HOME/.local/state/workspace-kit/worktree-cleanup-automation"
+if ! automations=$(orca automations list --json 2>/dev/null) || ! jq -e '.result.automations | type == "array"' <<<"$automations" >/dev/null 2>&1; then
+  echo "install: Orca gave no list of automations, so '$automation' is not created; start Orca and run install.sh again" >&2
+  exit 1
+fi
+if jq -e --arg name "$automation" 'any(.result.automations[]; .name == $name)' <<<"$automations" >/dev/null; then
+  mkdir -p "$(dirname "$marker")"
+  touch "$marker"
+elif [ -e "$marker" ]; then
+  echo "left out automation '$automation': it was created before and removed since; delete $marker and run install.sh again to get it back"
+else
+  if ! orca repo list --json | jq -e --arg path "$kit" 'any(.result.repos[]; .path == $path)' >/dev/null; then
+    orca repo add --path "$kit" --json >/dev/null
+  fi
+  orca automations create --name "$automation" --trigger daily --time 08:00 --missed-run-grace-minutes 720 \
+    --precheck "$(printf '%q' "$kit/bin/wk") worktree-cleanup --dry-run | grep -q '^would remove'" --precheck-timeout 300 \
+    --prompt "Run \`wk worktree-cleanup\` in this folder once, print its output, then stop. Remove no worktree by hand." \
+    --extra-agent-args=--model\ haiku --provider claude --workspace "path:$kit" --fresh-session --enabled --json >/dev/null
+  mkdir -p "$(dirname "$marker")"
+  touch "$marker"
+  echo "created automation '$automation': every day it removes the worktrees whose branch is merged"
+fi

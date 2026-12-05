@@ -208,3 +208,49 @@ writes() { grep -v ' list --json$' "$CLAUDE_STUB/calls" || true; }
   is "$(snapshot)" "$before"
   is "$(changes)" ""
 }
+
+@test "a fresh install creates the daily Worktree cleanup automation, on the cheap model, in the kit's folder" {
+  install
+  [ "$status" -eq 0 ]
+  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json")" "Worktree cleanup"
+  call=$(grep "^automations create" "$ORCA_STUB/calls")
+  has "$call" "--trigger daily"
+  has "$call" "worktree-cleanup --dry-run | grep -q '^would remove'"
+  has "$call" "--extra-agent-args=--model haiku"
+  has "$call" "--workspace path:$copy"
+  is "$(jq -r '.[].path' "$ORCA_STUB/repos.json")" "$copy"
+  has "$output" "created automation 'Worktree cleanup'"
+}
+
+@test "a second install creates no second automation and adds the kit to Orca only once" {
+  install
+  install
+  [ "$status" -eq 0 ]
+  is "$(grep -c "^automations create" "$ORCA_STUB/calls")" 1
+  is "$(grep -c "^repo add" "$ORCA_STUB/calls")" 1
+}
+
+@test "an automation that is already in Orca is kept as it is" {
+  echo '[{"name": "Worktree cleanup"}]' > "$ORCA_STUB/automations.json"
+  install
+  [ "$status" -eq 0 ]
+  if grep "^automations create" "$ORCA_STUB/calls"; then return 1; fi
+  is "$(jq length "$ORCA_STUB/automations.json")" 1
+}
+
+@test "an automation the owner removed is not created again, and the install says how to get it back" {
+  install
+  echo '[]' > "$ORCA_STUB/automations.json"
+  install
+  [ "$status" -eq 0 ]
+  is "$(grep -c "^automations create" "$ORCA_STUB/calls")" 1
+  has "$output" "delete $state/worktree-cleanup-automation and run install.sh again"
+}
+
+@test "when Orca is not running, the install fails and says the automation is not created" {
+  touch "$ORCA_STUB/down"
+  install
+  [ "$status" -eq 1 ]
+  has "$output" "Orca gave no list of automations, so 'Worktree cleanup' is not created"
+  if grep "^automations create" "$ORCA_STUB/calls"; then return 1; fi
+}
