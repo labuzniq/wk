@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$CLAUDE_STUB/calls"
-append() {
+[ ! -f "$CLAUDE_STUB/fails" ] || ! grep -qxF "$*" "$CLAUDE_STUB/fails" || { echo "claude stand-in: '$*' failed" >&2; exit 1; }
+store() {
   jq -c "$2" "$CLAUDE_STUB/$1" > "$CLAUDE_STUB/$1.new"
   mv "$CLAUDE_STUB/$1.new" "$CLAUDE_STUB/$1"
 }
 case "$*" in
   "plugin list --json") cat "$CLAUDE_STUB/plugins.json" ;;
   "plugin marketplace list --json") cat "$CLAUDE_STUB/marketplaces.json" ;;
-  "plugin marketplace add ericlitman/open-pstack") append marketplaces.json '. + [{name: "open-pstack"}]' ;;
-  "plugin install pstack@open-pstack --scope user") append plugins.json '. + [{id: "pstack@open-pstack"}]' ;;
+  "plugin marketplace add ericlitman/open-pstack#"*) store marketplaces.json '. + [{name: "open-pstack"}]' ;;
+  "plugin install pstack@open-pstack --scope user") store plugins.json '. + [{id: "pstack@open-pstack", scope: "user"}]' ;;
   *) echo "claude stand-in: no answer for '$*'; add it to test/stubs/claude" >&2; exit 64 ;;
 esac

@@ -14,3 +14,4 @@ Code carries no comments, with four exceptions taken from pstack: a legal header
 
 - The flow that counted corrections in the vault and turned them into checks goes with the vault; `pstack:correct` does that job from commits, reverts and reviews.
 - Existing project vault folders are left in place for their owner to archive or delete.
+- The removal is done in the pull requests that follow this record (issue 37 of the kit's repo); until they merge, the kit still ships the parts named here.

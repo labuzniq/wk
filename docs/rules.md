@@ -41,19 +41,27 @@ On input a hook cannot read, it exits with code 1 and one line that says no rule
 | Write steps in the order a person does them (Language) | Needs to understand the steps. |
 | The agent runs the flow; the owner types no slash commands (Lifecycle) | It is about what the agent chooses to do, not about one tool call. |
 | Route build work into `pstack:poteto-mode`; pick `grill-with-ui` or `wayfinder` for thinking (Lifecycle) | Which step fits depends on what the owner asked for. |
+| For a run without the owner, use Autopilot stack; Autopilot full only when the owner names it (Lifecycle) | Whether the owner named it is not in a tool call. |
 | Say which skill is running; ask only what the skill asks (Lifecycle) | A hook does not see which skill the agent follows. `PreToolUse` input has no such field. |
 | Fix capsule gaps with `project-setup` without asking (Lifecycle) | The gaps themselves are a check already (`wk doctor`, shown at session start). Acting on them is the agent's part. |
 | Read `VISION.md` before planning; name the principle (Project guidance) | "Before planning" is not a tool call, and naming a principle is a matter of meaning. |
 | Read `GLOSSARY.md` and `docs/adr/` and use their words (Project guidance) | Same. |
+| Committed thinking goes to `docs/specs/`, `docs/plans/` and `docs/adr/` (Documentation) | Which of the three a text belongs to is a matter of meaning. |
+| Write no code comments, with four kinds that may stay (Documentation) | Telling a doc comment for a public API (Application Programming Interface) or a note on an outside dependency from narration needs understanding; `pstack:no-comments` judges it. |
+| Run `pstack:no-comments` before opening a pull request (Documentation) | A hook does not see which skills ran before `gh pr create`. |
 | Load the `orca-cli` skill before any worktree, terminal, browser or board operation (Orca) | The hook input does not say which skills are loaded. Tracking it would need saved state per session, and a skill can also be read as a file. |
 | A ticket is an issue; a workspace is created when work starts, linked to its issue (Orca) | Whether work "starts now" is not in the command. A check for a missing `--issue` would block fair workspaces, such as a trial with no ticket. |
 | The tracker and the board are the only task lists; no TODO lists in files (Orca) | A hook cannot tell a task list from a list. `wiki-lint` looks for task state in the wiki. |
 | Keep the card status true (Orca) | `wk board-sync` already moves cards from commits and pull request state after every turn. The table stays for the cases it cannot see. |
 | Update the card comment at every checkpoint; read it first and keep the owner's goal (Orca) | What a checkpoint is, what the comment should say and which line is the owner's goal need understanding. |
+| A pstack playbook gets its worktree from Orca: `isolation: "worktree"` for a subagent, `orca worktree create` for the agent itself (Orca) | The check on `git worktree add` already blocks the wrong way; choosing the right one is the agent's part. |
+| Do not run the pstack Worktree cleanup playbook (Orca) | A playbook is text the agent follows, not a tool call. |
 | Remove a worktree only when the owner asks (Orca) | A hook does not know what the owner asked. Blocking `orca worktree rm` always would also block the times the owner did ask. |
 | Default: a branch in an Orca worktree, then a pull request; "on main" means commit to main (Git) | Depends on what the owner said. A block on commits to main would break "on main". |
 | Do every GitHub operation with `gh`, every GitLab operation with `glab` (Git) | "A GitHub operation" has no fixed form: `curl`, a web fetch, a connector tool, a script. A hook could catch one form (`curl` to `api.github.com`) but not the rule, and reading a public page without `gh` is fine. |
 | Ask before discarding uncommitted work (Git) | Discarding has many forms (`reset --hard`, `checkout --`, `restore`, `clean`, `stash drop`, `rm`, writing over a file), and whether the owner was asked is not in the command. |
+| Read a repository or tool setting with a command before saying what it is (Git) | A hook does not see what the agent is about to claim. |
+| Check that a pull request is still open before pushing to its branch (Git) | A hook would need a network call to know the state of the pull request, and hooks make none. |
 | Review gate: proof first, then the review agents; only the agents when a review is asked for and no pull request is opened (Review gate) | Whether the proof shows that the change works, and which agents fit, need understanding. A hook on `gh pr create` could look for an Evidence heading, but not tell whether real proof is under it, and a pull request body written another way would be blocked. |
 | Build failure, slow path, cleanup: which agent to call (Review gate) | A choice, not a tool call to block. |
 | Each project has its own vault; the session-start context names it (Knowledge base) | A fact for the agent, not a rule to enforce. |

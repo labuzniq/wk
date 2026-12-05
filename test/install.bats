@@ -13,7 +13,7 @@ setup() {
   rm -r "$HOME/.claude" "$HOME/.config/workspace-kit"
   copy="$HOME/kit copy"
   mkdir -p "$copy/bin" "$copy/docs"
-  cp -R "$kit/install.sh" "$kit/claude" "$kit/codex" "$kit/skills" "$kit/skills.txt" "$kit/templates" "$copy/"
+  cp -R "$kit/install.sh" "$kit/claude" "$kit/codex" "$kit/skills" "$kit/skills.txt" "$kit/plugins.txt" "$kit/templates" "$copy/"
   cp "$kit/docs/orca-settings.md" "$copy/docs/"
   printf '#!/usr/bin/env bash\necho "$*" >> "$HOME/wk-calls"\n[ "$1" != shared-vault ] || exec "%s/libexec/wk-shared-vault"\n' "$kit" > "$copy/bin/wk"
   chmod +x "$copy/bin/wk"
@@ -206,35 +206,85 @@ changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed
   has "$output" "Orca did not answer, so the automation 'Wiki lint: shared' is not set up yet"
 }
 
-@test "a fresh install adds the pstack marketplace and installs the plugin for the user" {
+pin=$(cut -d' ' -f1 "$BATS_TEST_DIRNAME/../plugins.txt")
+writes() { grep -v ' list --json$' "$CLAUDE_STUB/calls" || true; }
+
+@test "a fresh install adds the pstack marketplace at its pinned commit and installs the plugin for the user" {
   install
   [ "$status" -eq 0 ]
-  has "$output" "added plugin marketplace open-pstack"
+  has "$output" "added plugin marketplace open-pstack at commit ${pin#*#}"
   has "$output" "installed plugin pstack@open-pstack"
-  is "$(grep -v ' list --json$' "$CLAUDE_STUB/calls")" $'plugin marketplace add ericlitman/open-pstack\nplugin install pstack@open-pstack --scope user'
+  is "$(writes)" "plugin marketplace add $pin"$'\n'"plugin install pstack@open-pstack --scope user"
+  [[ "$pin" =~ ^ericlitman/open-pstack#[0-9a-f]{40}$ ]]
 }
 
-@test "a second install keeps the installed plugin at its version" {
+@test "a second install keeps the installed plugin and changes nothing in Claude Code" {
   install
   : > "$CLAUDE_STUB/calls"
   install
   [ "$status" -eq 0 ]
   has "$output" "kept plugin pstack@open-pstack"
-  is "$(cat "$CLAUDE_STUB/calls")" "plugin list --json"
+  is "$(writes)" ""
 }
 
 @test "a marketplace that is already there is not added again" {
   echo '[{"name": "open-pstack"}]' > "$CLAUDE_STUB/marketplaces.json"
   install
   [ "$status" -eq 0 ]
-  [[ "$output" != *"added plugin marketplace"* ]]
+  is "$(writes)" "plugin install pstack@open-pstack --scope user"
+}
+
+@test "a plugin installed for one project only is still installed for the user" {
+  echo '[{"id": "pstack@open-pstack", "scope": "project"}]' > "$CLAUDE_STUB/plugins.json"
+  install
+  [ "$status" -eq 0 ]
   has "$output" "installed plugin pstack@open-pstack"
 }
 
-@test "without bun the install stops and names it" {
-  mkdir "$HOME/bin"
-  for tool in claude jq npx orca uv; do ln -s "$(command -v "$tool")" "$HOME/bin/$tool"; done
-  PATH="$HOME/bin:/usr/bin:/bin" install
+@test "when Claude Code cannot list the plugins, the install stops and installs nothing" {
+  echo "plugin list --json" > "$CLAUDE_STUB/fails"
+  install
   [ "$status" -eq 1 ]
-  has "$output" "install: 'bun' is required but not on PATH"
+  has "$output" 'install: `claude plugin  list --json` gave no list'
+  is "$(writes)" ""
+}
+
+@test "a plugin list that is not a list stops the install" {
+  echo '{}' > "$CLAUDE_STUB/plugins.json"
+  install
+  [ "$status" -eq 1 ]
+  has "$output" "gave no list"
+  is "$(writes)" ""
+}
+
+@test "a failed plugin install stops with its name, and the next run finishes without a second marketplace" {
+  echo "plugin install pstack@open-pstack --scope user" > "$CLAUDE_STUB/fails"
+  install
+  [ "$status" -eq 1 ]
+  has "$output" "install: could not install the plugin pstack@open-pstack"
+  rm "$CLAUDE_STUB/fails"
+  : > "$CLAUDE_STUB/calls"
+  install
+  [ "$status" -eq 0 ]
+  is "$(writes)" "plugin install pstack@open-pstack --scope user"
+}
+
+@test "a marketplace that cannot be added stops the install before the plugin" {
+  echo "plugin marketplace add $pin" > "$CLAUDE_STUB/fails"
+  install
+  [ "$status" -eq 1 ]
+  has "$output" "install: could not add the plugin marketplace $pin"
+  is "$(writes)" "plugin marketplace add $pin"
+}
+
+@test "without bun or claude the install stops, names the tool and writes nothing" {
+  for missing in bun claude; do
+    rm -rf "${HOME:?}/bin"
+    mkdir "$HOME/bin"
+    for tool in bun claude jq npx orca uv; do [ "$tool" = "$missing" ] || ln -s "$(command -v "$tool")" "$HOME/bin/$tool"; done
+    PATH="$HOME/bin:/usr/bin:/bin" install
+    [ "$status" -eq 1 ]
+    has "$output" "install: '$missing' is required but not on PATH"
+    [ ! -e "$HOME/.config/workspace-kit/config.toml" ]
+  done
 }
