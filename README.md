@@ -83,9 +83,9 @@ docs/            decision records (adr/), verified facts, and which rule is a ch
 - `wk worktree-cleanup` works from any folder. It never removes the worktree it runs in, and never a repo's main checkout. Try it with `wk worktree-cleanup --dry-run`. Its rules, in the order it checks them:
   1. A worktree with uncommitted or untracked files is kept.
   2. A worktree with an ignored file that exists nowhere else is kept, and the file is named. A copy of a file in the main checkout (such as `.env`) and folders that can be rebuilt (such as `node_modules`) do not count.
-  3. A worktree whose newest commit is the head of a merged pull request on GitHub is removed.
+  3. A worktree whose newest commit is the head of a merged pull request is removed. A repo on github.com is asked with `gh`; any other remote is asked with `glab`, the GitLab CLI (Command Line Interface), so a GitLab project needs `glab` installed and logged in.
   4. A worktree whose newest commit is already in its base branch on the remote, and that has no merged pull request, is removed 14 days after it was created. This covers a worktree that never got a commit.
-  5. Everything else is kept. When GitHub cannot be asked, the worktree is kept and the run fails, so the failure shows in Orca.
+  5. Everything else is kept. When GitHub or GitLab cannot be asked, the worktree is kept and the run fails, so the failure shows in Orca.
 - One exception to the daily run: a worktree Claude Code made for a subagent is removed with its branch when the subagent ends and left nothing in it.
 - The automation runs on Haiku, the cheapest model that does the job. To stop the runs: `orca automations remove <id>`; the installer does not create the automation again until you delete `~/.local/state/workspace-kit/worktree-cleanup-automation`.
 - Each skill is pinned to one commit in `skills.txt` (`owner/repo#<commit>`), and the plugin in `plugins.txt`. This repo holds none of their text. Nothing moves a pin by itself: change the commit, run `wk skills-sync` (it writes `skills.lock`), or run the installer for the plugin.

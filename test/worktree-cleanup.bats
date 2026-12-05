@@ -15,6 +15,7 @@ project() {
   new_repo "$2"
   git -C "$2" worktree add -q -b task "$3"
   git -C "$2" update-ref refs/remotes/origin/main main
+  git -C "$2" remote add origin "https://github.com/someone/$(basename "$2").git"
   jq -c --arg id "$1" --arg path "$2" '. + [{id: $id, path: $path, kind: "git", displayName: ($path | split("/") | last)}]' "$ORCA_STUB/repos.json" > "$ORCA_STUB/repos.json.new"
   mv "$ORCA_STUB/repos.json.new" "$ORCA_STUB/repos.json"
   jq -n --arg id "$1" --arg repo "$2" --arg tree "$3" \
@@ -325,5 +326,48 @@ not_removed() {
   run "$kit/bin/wk" worktree-cleanup
   [ "$status" -eq 0 ]
   has "$output" "it is on no branch"
+  not_removed
+}
+
+@test "on GitLab a merged merge request with this commit as head removes the worktree" {
+  git -C "$repo" remote set-url origin https://gitlab.example.com/someone/demo.git
+  commit
+  jq -n --arg head "$(git -C "$tree" rev-parse HEAD)" '[{state: "merged", sha: $head}]' > "$GH_STUB/merge-requests.json"
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  removed
+  grep -qx -- "mr list --merged --source-branch task --output json" "$GH_STUB/glab-calls"
+}
+
+@test "on GitLab a branch with no merged merge request, or with one for an older commit, is kept" {
+  git -C "$repo" remote set-url origin https://gitlab.example.com/someone/demo.git
+  commit
+  echo '[]' > "$GH_STUB/merge-requests.json"
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  has "$output" "it has no pull request"
+  echo '[{"state": "merged", "sha": "0000000000000000000000000000000000000000"}]' > "$GH_STUB/merge-requests.json"
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  has "$output" "no merged pull request has its newest commit as head"
+  not_removed
+}
+
+@test "when GitLab cannot be asked, the worktree is kept and the run fails" {
+  git -C "$repo" remote set-url origin https://gitlab.example.com/someone/demo.git
+  commit
+  touch "$GH_STUB/down"
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 1 ]
+  has "$output" "GitLab could not be asked about branch task: glab stand-in: could not reach the GitLab host"
+  not_removed
+}
+
+@test "a repo with no remote is kept without a failure" {
+  git -C "$repo" remote remove origin
+  commit
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  has "$output" "it has no pull request"
   not_removed
 }

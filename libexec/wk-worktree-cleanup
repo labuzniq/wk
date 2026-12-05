@@ -55,16 +55,17 @@ check() {
       return 0
     fi
     why="branch $branch holds no commit that is not in ${base#refs/remotes/}, and the worktree is $age days old; the branch stays"
-  elif ! answer=$(cd "$path" && gh pr view "$branch" --json state,headRefOid --jq '.state + " " + .headRefOid' 2>&1); then
-    case "$answer" in
-      *"no pull requests found"*) keep "$name" "branch $branch is not merged, and it has no pull request" ;;
-      *) failed=1; keep "$name" "GitHub could not be asked about branch $branch: $answer" ;;
-    esac
+  elif ! answer=$(merged_on_forge "$path" "$branch" "$head"); then
+    failed=1
+    keep "$name" "$answer"
     return 0
-  elif [ "$answer" = "MERGED $head" ]; then
+  elif [ "$answer" = merged ]; then
     why="the pull request of branch $branch is merged; the branch stays"
+  elif [ "$answer" = none ]; then
+    keep "$name" "branch $branch is not merged, and it has no pull request"
+    return 0
   else
-    keep "$name" "branch $branch is not merged, and GitHub shows no merged pull request for its newest commit"
+    keep "$name" "branch $branch is not merged: no merged pull request has its newest commit as head"
     return 0
   fi
   if [ -n "$dry_run" ]; then
