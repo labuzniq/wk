@@ -1,32 +1,29 @@
 #!/usr/bin/env bats
-# `install.sh` in a throwaway HOME: the config, the global instructions, the settings, the weekly pin update in Orca
-# and the shared vault. Skill and agent syncs are stand-ins.
+# `install.sh` in a throwaway HOME: the config, the global instructions, the settings, the plugin and the weekly pin update in Orca.
+# Skill and agent syncs are stand-ins.
 
 # shellcheck disable=SC2154 # kit and the helpers come from helpers.bash
 load helpers
 
-# The installer finds the kit by its own place, so the test runs a copy whose `wk` only logs its calls,
-# except `wk shared-vault`, which is the real one.
+# The installer finds the kit by its own place, so the test runs a copy whose `wk` only logs its calls.
 setup() {
   setup_home
-  no_shared_vault
   rm -r "$HOME/.claude" "$HOME/.config/workspace-kit"
   copy="$HOME/kit copy"
   mkdir -p "$copy/bin" "$copy/docs"
   cp -R "$kit/install.sh" "$kit/claude" "$kit/codex" "$kit/skills" "$kit/skills.txt" "$kit/plugins.txt" "$kit/templates" "$copy/"
   cp "$kit/docs/orca-settings.md" "$copy/docs/"
-  printf '#!/usr/bin/env bash\necho "$*" >> "$HOME/wk-calls"\n[ "$1" != shared-vault ] || exec "%s/libexec/wk-shared-vault"\n' "$kit" > "$copy/bin/wk"
+  printf '#!/usr/bin/env bash\necho "$*" >> "$HOME/wk-calls"\n' > "$copy/bin/wk"
   chmod +x "$copy/bin/wk"
   mine="$HOME/.claude/CLAUDE.md"
   import="@$HOME/kit\\ copy/claude/CLAUDE.md"
-  vault="$HOME/.local/share/workspace-kit/shared-vault"
 }
 
 install() { run "$copy/install.sh" "$HOME/projects"; }
 
 # Everything the installer may write, with its content; links show where they point.
 snapshot() {
-  find "$HOME/.claude" "$HOME/.config" "$HOME/.local/bin" "$vault" -path "$vault/.git" -prune -o -type f -exec shasum {} + | sort
+  find "$HOME/.claude" "$HOME/.config" "$HOME/.local/bin" -type f -exec shasum {} + | sort
   cat "$ORCA_STUB/repos.json" "$ORCA_STUB/automations.json"
   find "$HOME/.claude" "$HOME/.local/bin" -type l -exec ls -l {} + | awk '{print $(NF-2), $NF}' | sort
 }
@@ -42,61 +39,8 @@ changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed
   [[ "$output" == *"wrote $mine"* ]]
   is "$(jq -r '.hooks.Stop[0].hooks[0].command' "$HOME/.claude/settings.json")" "$copy/hooks/stop.sh"
   grep -qx "kit = \"$copy\"" "$HOME/.config/workspace-kit/config.toml"
-  is "$(cat "$HOME/wk-calls")" $'skills-sync\nagents-sync\nshared-vault'
+  is "$(cat "$HOME/wk-calls")" $'skills-sync\nagents-sync'
   [ ! -e "$HOME/.claude/backup" ]
-}
-
-@test "a fresh install creates the shared vault, its permission and its lint automation" {
-  install
-  [ "$status" -eq 0 ]
-  has "$output" "created $vault"
-  [ -f "$vault/wiki/learnings.md" ]
-  is "$(jq -r '.permissions.additionalDirectories[]' "$HOME/.claude/settings.json")" "$vault"
-  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json" | grep shared)" "Wiki lint: shared"
-}
-
-@test "an install that changes no setting backs up the settings before it allows the shared vault" {
-  install
-  rm -rf "$vault" "$HOME/.claude/backup"
-  sed -i '' '/^shared_vault = /d' "$HOME/.config/workspace-kit/config.toml"
-  jq 'del(.permissions.additionalDirectories)' "$HOME/.claude/settings.json" > "$HOME/settings.new"
-  mv "$HOME/settings.new" "$HOME/.claude/settings.json"
-  install
-  [ "$status" -eq 0 ]
-  has "$output" "allowed the shared vault in $HOME/.claude/settings.json (backup in"
-  is "$(jq -r '.permissions.additionalDirectories // "none"' "$HOME"/.claude/backup/*/settings.json)" "none"
-}
-
-@test "a second install keeps the shared vault and what is in it" {
-  install
-  echo "A lesson." >> "$vault/wiki/learnings.md"
-  install
-  [ "$status" -eq 0 ]
-  has "$output" "kept    $vault"
-  is "$(tail -1 "$vault/wiki/learnings.md")" "A lesson."
-}
-
-@test "with Orca closed the shared vault is made, and the next install with Orca adds its automation" {
-  touch "$ORCA_STUB/down"
-  install
-  [ "$status" -eq 0 ]
-  has "$output" "Orca did not answer"
-  [ -L "$HOME/.local/bin/wk" ]
-  [ -f "$mine" ]
-  [ -f "$vault/wiki/learnings.md" ]
-  [ ! -e "$HOME/.local/state/workspace-kit/shared-vault-ready" ]
-  rm "$ORCA_STUB/down"
-  install
-  has "$output" "created automation 'Wiki lint: shared'"
-  is "$(cat "$HOME/.local/state/workspace-kit/shared-vault-ready")" "$vault"
-}
-
-@test "a failure that is not about Orca fails the install" {
-  mkdir -p "$HOME/.config/workspace-kit"
-  printf 'projects_root = "%s"\nkit = "%s"\nshared_vault = "notes"\n' "$HOME/projects" "$copy" > "$HOME/.config/workspace-kit/config.toml"
-  install
-  [ "$status" -eq 1 ]
-  has "$output" "write it as a full path"
 }
 
 @test "a second run changes nothing and says so by printing no change" {
@@ -160,21 +104,21 @@ changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed
 @test "the installer creates the weekly pin update automation in the kit's own workspace" {
   install
   [ "$status" -eq 0 ]
-  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json")" $'Pin update\nWiki lint: shared'
+  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json")" "Pin update"
   [[ "$output" == *"created automation 'Pin update'"* ]]
   created=$(grep "^automations create --name Pin update " "$ORCA_STUB/calls")
   [[ "$created" == *"--trigger weekly --day 1 --time 08:00"* ]]
   [[ "$created" == *'Run `wk pins-update`.'* ]]
   [[ "$created" == *"--provider claude --extra-agent-args=--model haiku --workspace path:$copy --fresh-session --enabled"* ]]
-  is "$(jq -r '.[].path' "$ORCA_STUB/repos.json")" "$copy"$'\n'"$vault"
+  is "$(jq -r '.[].path' "$ORCA_STUB/repos.json")" "$copy"
 }
 
 @test "a second install creates no second automation" {
   install
   install
   [ "$status" -eq 0 ]
-  is "$(jq length "$ORCA_STUB/automations.json")" 2
-  is "$(jq length "$ORCA_STUB/repos.json")" 2
+  is "$(jq length "$ORCA_STUB/automations.json")" 1
+  is "$(jq length "$ORCA_STUB/repos.json")" 1
   [[ "$output" != *"created automation"* ]]
 }
 
@@ -192,7 +136,6 @@ changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed
   install
   [ "$status" -eq 0 ]
   is "$(jq length "$ORCA_STUB/automations.json")" 0
-  has "$output" "kept automation 'Wiki lint: shared' removed (created before;"
   [[ "$output" == *"kept automation 'Pin update' (created before; delete $HOME/.local/state/workspace-kit/pin-update-automation"* ]]
 }
 
@@ -203,7 +146,6 @@ changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed
   [[ "$output" == *"Orca gave no list of automations, so 'Pin update' is not created; start Orca and run install.sh again"* ]]
   [ -L "$HOME/.local/bin/wk" ]
   [ ! -e "$HOME/.local/state/workspace-kit/pin-update-automation" ]
-  has "$output" "Orca did not answer, so the automation 'Wiki lint: shared' is not set up yet"
 }
 
 pin=$(cut -d' ' -f1 "$BATS_TEST_DIRNAME/../plugins.txt")
@@ -287,4 +229,21 @@ writes() { grep -v ' list --json$' "$CLAUDE_STUB/calls" || true; }
     has "$output" "install: '$missing' is required but not on PATH"
     [ ! -e "$HOME/.config/workspace-kit/config.toml" ]
   done
+}
+
+@test "an install over an older kit removes the hooks of files the kit no longer has, and keeps the person's own hooks" {
+  install
+  jq --arg kit "$copy" '
+    .hooks.SessionEnd = [{hooks: [{type: "command", command: "\($kit)/hooks/enqueue-session.sh"}]}]
+    | .hooks.PreCompact = [{matcher: "manual|auto", hooks: [{type: "command", command: "\($kit)/hooks/enqueue-session.sh"}]}, {hooks: [{type: "command", command: "my-own-hook"}]}]
+    | .hooks.PreToolUse += [{matcher: "Write|Edit", hooks: [{type: "command", command: "\($kit)/hooks/check-wiki-write.sh"}]}]' \
+    "$HOME/.claude/settings.json" > "$HOME/settings.new"
+  mv "$HOME/settings.new" "$HOME/.claude/settings.json"
+  install
+  [ "$status" -eq 0 ]
+  has "$output" "merged settings fragment"
+  is "$(jq -c '.hooks | has("SessionEnd")' "$HOME/.claude/settings.json")" false
+  is "$(jq -r '.hooks.PreCompact[].hooks[].command' "$HOME/.claude/settings.json")" "my-own-hook"
+  is "$(jq -r '.hooks.PreToolUse[].hooks[].command' "$HOME/.claude/settings.json")" "$copy/hooks/check-command.sh"
+  is "$(jq -r '.hooks.Stop[0].hooks[0].command' "$HOME/.claude/settings.json")" "$copy/hooks/stop.sh"
 }

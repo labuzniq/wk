@@ -74,9 +74,9 @@ git push -q -u origin HEAD
 
 url=$(gh pr list --head "$(git branch --show-current)" --state open --json url --jq '.[0].url // ""')
 if [ -z "$url" ]; then
-  url=$(gh pr create --title "chore: add workspace-kit capsule" --body "Adds the [workspace-kit](https://github.com/labuzniq/wk) capsule: \`mise.toml\`, \`orca.yaml\`, tracker docs under \`docs/agents/\` and a knowledge vault in \`knowledge-base/\`. Files that were already here are untouched.
+  url=$(gh pr create --title "chore: add workspace-kit capsule" --body "Adds the [workspace-kit](https://github.com/labuzniq/wk) capsule: \`mise.toml\`, \`orca.yaml\`, and tracker docs under \`docs/agents/\`. Files that were already here are untouched.
 
-- **Merge** to say yes. The two wiki automations in Orca are created in the next session after the merge.
+- **Merge** to say yes. The worktree cleanup automation in Orca is created in the next session after the merge.
 - **Close** to say no. The question is not asked again.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)" | tail -1)

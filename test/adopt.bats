@@ -20,17 +20,14 @@ snapshot() {
 @test "the first run creates the capsule in a plain folder" {
   run "$kit/libexec/wk-adopt"
   [ "$status" -eq 0 ]
-  for file in .workspace-kit.toml mise.toml orca.yaml .worktreeinclude CLAUDE.md docs/agents/issue-tracker.md \
-    knowledge-base/wiki/overview.md .claude/settings.local.json; do
+  for file in .workspace-kit.toml mise.toml orca.yaml .worktreeinclude CLAUDE.md docs/agents/issue-tracker.md; do
     [ -f "$file" ] || { echo "missing: $file"; return 1; }
   done
   [[ "$output" == *"created .workspace-kit.toml"* ]]
   is "$(head -1 docs/agents/issue-tracker.md)" "# stand-in issue-tracker-local"
   grep -qx 'slug = "demo"' .workspace-kit.toml
   is "$(cat "$state/repos/$(printf '%s' "$project" | shasum | cut -d' ' -f1)")" 'orca_repo_id = "repo-1"'
-  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json" | sort | paste -sd, -)" "Wiki ingest: demo,Wiki lint: demo,Worktree cleanup: demo"
-  grep "^automations create --name Wiki ingest: demo " "$ORCA_STUB/calls" | grep -q -- "--extra-agent-args=--model sonnet"
-  grep "^automations create --name Wiki lint: demo " "$ORCA_STUB/calls" | grep -q -- "--extra-agent-args=--model sonnet"
+  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json" | sort | paste -sd, -)" "Worktree cleanup: demo"
   grep "^automations create --name Worktree cleanup: demo " "$ORCA_STUB/calls" | grep -q -- "--extra-agent-args=--model haiku"
 }
 

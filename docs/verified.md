@@ -351,3 +351,6 @@ Codex is not installed on this Mac, so nothing below about Codex itself is **con
 - open: that the pstack skills load and the session-start rule arrives in a real session. Needs a new session after the install on a real home folder.
 - open: how a pinned marketplace moves to a newer commit. Not tested.
 
+## Vault system removed (2026-12-05)
+
+The facts above about vaults, `wiki-ingest`, `wiki-lint`, session capture, transcripts and corrections describe parts the kit no longer ships. They stay as the record of what was tested. The decision is in `docs/adr/0002-code-is-the-documentation.md`.
