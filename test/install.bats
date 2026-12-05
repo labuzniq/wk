@@ -247,10 +247,12 @@ writes() { grep -v ' list --json$' "$CLAUDE_STUB/calls" || true; }
   has "$output" "delete $state/worktree-cleanup-automation and run install.sh again"
 }
 
-@test "when Orca is not running, the install fails and says the automation is not created" {
+@test "when Orca is not running, the install finishes and says the automation is not created" {
   touch "$ORCA_STUB/down"
   install
-  [ "$status" -eq 1 ]
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.local/bin/wk" ]
+  [ ! -e "$HOME/.local/state/workspace-kit/worktree-cleanup-automation" ]
   has "$output" "Orca gave no list of automations, so 'Worktree cleanup' is not created"
   if grep "^automations create" "$ORCA_STUB/calls"; then return 1; fi
 }

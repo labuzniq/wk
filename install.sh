@@ -119,9 +119,7 @@ automation="Worktree cleanup"
 marker="$HOME/.local/state/workspace-kit/worktree-cleanup-automation"
 if ! automations=$(orca automations list --json 2>/dev/null) || ! jq -e '.result.automations | type == "array"' <<<"$automations" >/dev/null 2>&1; then
   echo "install: Orca gave no list of automations, so '$automation' is not created; start Orca and run install.sh again" >&2
-  exit 1
-fi
-if jq -e --arg name "$automation" 'any(.result.automations[]; .name == $name)' <<<"$automations" >/dev/null; then
+elif jq -e --arg name "$automation" 'any(.result.automations[]; .name == $name)' <<<"$automations" >/dev/null; then
   mkdir -p "$(dirname "$marker")"
   touch "$marker"
 elif [ -e "$marker" ]; then
