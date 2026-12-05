@@ -247,3 +247,22 @@ writes() { grep -v ' list --json$' "$CLAUDE_STUB/calls" || true; }
   is "$(jq -r '.hooks.PreToolUse[].hooks[].command' "$HOME/.claude/settings.json")" "$copy/hooks/check-command.sh"
   is "$(jq -r '.hooks.Stop[0].hooks[0].command' "$HOME/.claude/settings.json")" "$copy/hooks/stop.sh"
 }
+
+@test "a group that holds a retired kit hook and the person's own hook keeps the person's hook" {
+  install
+  jq --arg kit "$copy" '
+    .hooks.PreCompact = [{matcher: "manual", hooks: [{type: "command", command: "\($kit)/hooks/enqueue-session.sh"}, {type: "command", command: "my-own-hook"}]}]
+    | .hooks.Notification = []
+    | .hooks.SubagentStop = [{hooks: [{type: "command", command: "\($kit)/hooks-extra/mine.sh"}]}]' \
+    "$HOME/.claude/settings.json" > "$HOME/settings.new"
+  mv "$HOME/settings.new" "$HOME/.claude/settings.json"
+  install
+  [ "$status" -eq 0 ]
+  is "$(jq -c '.hooks.PreCompact' "$HOME/.claude/settings.json")" '[{"matcher":"manual","hooks":[{"type":"command","command":"my-own-hook"}]}]'
+  is "$(jq -c '.hooks.Notification' "$HOME/.claude/settings.json")" "[]"
+  is "$(jq -r '.hooks.SubagentStop[0].hooks[0].command' "$HOME/.claude/settings.json")" "$copy/hooks-extra/mine.sh"
+  before=$(snapshot)
+  install
+  is "$(snapshot)" "$before"
+  is "$(changes)" ""
+}

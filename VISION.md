@@ -22,7 +22,7 @@ Trust in the agent is built in this order: project design that makes a mistake h
 A correction the owner keeps making becomes a check - a lint rule, a test, a hook or a `wk doctor` line - committed on its own, with the way to revert it named.
 The agent finds such corrections with `pstack:correct`, from the commits, the reverts and the reviews; nothing counts them in a file of its own.
 It becomes a line in the project's instructions only when no check can express it.
-When the same correction shows up in several projects, the check or the line lands in this repo instead, the same way.
+When the same correction shows up in several projects, the check or the line lands in this repo instead, the same way; nothing counts the projects, so the owner says when, and the agent offers the change to this repo as a pull request.
 A check's message says what the real problem is and how to fix it, so the agent meets the guidance where it fails.
 A rule that a check now enforces is removed from the instructions; the global instructions hold only what a hook cannot check.
 The capsule gives each stack a starter set of checks, and a project's own corrections add to it.
