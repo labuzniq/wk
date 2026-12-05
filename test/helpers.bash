@@ -14,15 +14,17 @@ setup_home() {
 
   HOME="$(cd "$BATS_TEST_TMPDIR" && pwd -P)/home"
   export HOME GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
-  export ORCA_STUB="$HOME/orca-stub" GH_STUB="$HOME/gh-stub" NPX_STUB="$HOME/npx-stub"
+  export ORCA_STUB="$HOME/orca-stub" GH_STUB="$HOME/gh-stub" NPX_STUB="$HOME/npx-stub" CLAUDE_STUB="$HOME/claude-stub"
   export PATH="$kit/test/stubs:$PATH"
   state="$HOME/.local/state/workspace-kit"
 
-  mkdir -p "$HOME/.config/workspace-kit" "$HOME/projects" "$ORCA_STUB" "$GH_STUB" "$NPX_STUB"
+  mkdir -p "$HOME/.config/workspace-kit" "$HOME/projects" "$ORCA_STUB" "$GH_STUB" "$NPX_STUB" "$CLAUDE_STUB"
   echo '[]' > "$ORCA_STUB/repos.json"
   echo '[]' > "$ORCA_STUB/automations.json"
   echo '[]' > "$GH_STUB/prs.json"
-  touch "$ORCA_STUB/calls" "$GH_STUB/calls" "$NPX_STUB/calls"
+  echo '[]' > "$CLAUDE_STUB/plugins.json"
+  echo '[]' > "$CLAUDE_STUB/marketplaces.json"
+  touch "$ORCA_STUB/calls" "$GH_STUB/calls" "$NPX_STUB/calls" "$CLAUDE_STUB/calls"
   printf '[user]\n  name = Test\n  email = test@example.com\n[init]\n  defaultBranch = main\n' > "$HOME/.gitconfig"
   printf 'projects_root = "%s"\nkit = "%s"\n' "$HOME/projects" "$HOME/kit" > "$HOME/.config/workspace-kit/config.toml"
   # A stand-in shared vault, so the doctor has no gap; `no_shared_vault` takes it away again.

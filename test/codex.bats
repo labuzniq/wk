@@ -10,7 +10,7 @@ setup() {
   rm -r "$HOME/.claude" "$HOME/.config/workspace-kit"
   copy="$HOME/kit copy"
   mkdir -p "$copy/bin" "$copy/docs" "$HOME/codex-bin"
-  cp -R "$kit/install.sh" "$kit/claude" "$kit/codex" "$kit/skills" "$kit/skills.txt" "$kit/templates" "$copy/"
+  cp -R "$kit/install.sh" "$kit/claude" "$kit/codex" "$kit/skills" "$kit/skills.txt" "$kit/plugins.txt" "$kit/templates" "$copy/"
   cp "$kit/docs/orca-settings.md" "$copy/docs/"
   printf '#!/usr/bin/env bash\necho "$*" >> "$HOME/wk-calls"\n' > "$copy/bin/wk"
   printf '#!/usr/bin/env bash\necho "codex stand-in: $*" >&2\nexit 64\n' > "$HOME/codex-bin/codex"

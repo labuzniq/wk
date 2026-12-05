@@ -7,7 +7,7 @@ config="$HOME/.config/workspace-kit/config.toml"
 claude_dir="$HOME/.claude"
 backup_dir="$claude_dir/backup/$(date +%Y%m%d-%H%M%S)"
 
-for tool in jq npx orca uv; do
+for tool in bun claude jq npx orca uv; do
   command -v "$tool" >/dev/null || { echo "install: '$tool' is required but not on PATH" >&2; exit 1; }
 done
 
@@ -91,6 +91,35 @@ for source in "$HOME/.agents/skills"/*/ "$kit/skills"/*/; do
 done
 
 "$kit/bin/wk" agents-sync
+
+claude_list() {
+  local answer
+  if ! answer=$(claude plugin "$@" list --json </dev/null) || ! jq -e 'type == "array"' <<<"$answer" >/dev/null; then
+    echo "install: \`claude plugin $* list --json\` gave no list, so no plugin is installed; run it yourself to see why, then run install.sh again" >&2
+    exit 1
+  fi
+  printf '%s' "$answer"
+}
+
+while read -r source name; do
+  marketplace="${source%%#*}"
+  marketplace="${marketplace##*/}"
+  plugin="$name@$marketplace"
+  plugins=$(claude_list)
+  if jq -e --arg id "$plugin" 'any(.[]; .id == $id and .scope == "user")' <<<"$plugins" >/dev/null; then
+    echo "kept plugin $plugin"
+    continue
+  fi
+  marketplaces=$(claude_list marketplace)
+  if ! jq -e --arg name "$marketplace" 'any(.[]; .name == $name)' <<<"$marketplaces" >/dev/null; then
+    claude plugin marketplace add "$source" </dev/null >/dev/null \
+      || { echo "install: could not add the plugin marketplace $source; its own message is above" >&2; exit 1; }
+    echo "added plugin marketplace $marketplace at commit ${source##*#}"
+  fi
+  claude plugin install "$plugin" --scope user </dev/null >/dev/null \
+    || { echo "install: could not install the plugin $plugin; its own message is above. Run install.sh again after the fix" >&2; exit 1; }
+  echo "installed plugin $plugin"
+done < "$kit/plugins.txt"
 
 # shellcheck source=codex/install.sh
 . "$kit/codex/install.sh"
