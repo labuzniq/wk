@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo "bun stand-in: no answer for '$*'; add it to test/stubs/bun" >&2
+exit 64

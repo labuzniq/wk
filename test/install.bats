@@ -205,3 +205,36 @@ changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed
   [ ! -e "$HOME/.local/state/workspace-kit/pin-update-automation" ]
   has "$output" "Orca did not answer, so the automation 'Wiki lint: shared' is not set up yet"
 }
+
+@test "a fresh install adds the pstack marketplace and installs the plugin for the user" {
+  install
+  [ "$status" -eq 0 ]
+  has "$output" "added plugin marketplace open-pstack"
+  has "$output" "installed plugin pstack@open-pstack"
+  is "$(grep -v ' list --json$' "$CLAUDE_STUB/calls")" $'plugin marketplace add ericlitman/open-pstack\nplugin install pstack@open-pstack --scope user'
+}
+
+@test "a second install keeps the installed plugin at its version" {
+  install
+  : > "$CLAUDE_STUB/calls"
+  install
+  [ "$status" -eq 0 ]
+  has "$output" "kept plugin pstack@open-pstack"
+  is "$(cat "$CLAUDE_STUB/calls")" "plugin list --json"
+}
+
+@test "a marketplace that is already there is not added again" {
+  echo '[{"name": "open-pstack"}]' > "$CLAUDE_STUB/marketplaces.json"
+  install
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"added plugin marketplace"* ]]
+  has "$output" "installed plugin pstack@open-pstack"
+}
+
+@test "without bun the install stops and names it" {
+  mkdir "$HOME/bin"
+  for tool in claude jq npx orca uv; do ln -s "$(command -v "$tool")" "$HOME/bin/$tool"; done
+  PATH="$HOME/bin:/usr/bin:/bin" install
+  [ "$status" -eq 1 ]
+  has "$output" "install: 'bun' is required but not on PATH"
+}

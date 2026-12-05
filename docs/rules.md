@@ -40,7 +40,7 @@ On input a hook cannot read, it exits with code 1 and one line that says no rule
 | Explain every shortcut in brackets (Language) | A hook cannot tell a shortcut from a name, or whether it was explained earlier in the talk. |
 | Write steps in the order a person does them (Language) | Needs to understand the steps. |
 | The agent runs the flow; the owner types no slash commands (Lifecycle) | It is about what the agent chooses to do, not about one tool call. |
-| Pick the step from `ask-matt`, run it, go on to the next one (Lifecycle) | Which step fits depends on what the owner asked for. |
+| Route build work into `pstack:poteto-mode`; pick `grill-with-ui` or `wayfinder` for thinking (Lifecycle) | Which step fits depends on what the owner asked for. |
 | Say which skill is running; ask only what the skill asks (Lifecycle) | A hook does not see which skill the agent follows. `PreToolUse` input has no such field. |
 | Fix capsule gaps with `project-setup` without asking (Lifecycle) | The gaps themselves are a check already (`wk doctor`, shown at session start). Acting on them is the agent's part. |
 | Read `VISION.md` before planning; name the principle (Project guidance) | "Before planning" is not a tool call, and naming a principle is a matter of meaning. |

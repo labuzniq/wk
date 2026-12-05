@@ -7,7 +7,7 @@ config="$HOME/.config/workspace-kit/config.toml"
 claude_dir="$HOME/.claude"
 backup_dir="$claude_dir/backup/$(date +%Y%m%d-%H%M%S)"
 
-for tool in jq npx orca uv; do
+for tool in bun claude jq npx orca uv; do
   command -v "$tool" >/dev/null || { echo "install: '$tool' is required but not on PATH" >&2; exit 1; }
 done
 
@@ -91,6 +91,19 @@ for source in "$HOME/.agents/skills"/*/ "$kit/skills"/*/; do
 done
 
 "$kit/bin/wk" agents-sync
+
+marketplace="open-pstack"
+plugin="pstack@$marketplace"
+if claude plugin list --json | jq -e --arg id "$plugin" 'any(.[]; .id == $id)' >/dev/null; then
+  echo "kept plugin $plugin (update it with \`claude plugin update $plugin\`)"
+else
+  if ! claude plugin marketplace list --json | jq -e --arg name "$marketplace" 'any(.[]; .name == $name)' >/dev/null; then
+    claude plugin marketplace add "ericlitman/$marketplace" >/dev/null
+    echo "added plugin marketplace $marketplace"
+  fi
+  claude plugin install "$plugin" --scope user >/dev/null
+  echo "installed plugin $plugin"
+fi
 
 # shellcheck source=codex/install.sh
 . "$kit/codex/install.sh"

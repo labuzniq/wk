@@ -1,5 +1,5 @@
 {
-  "installed_sha256": "e05018f12d6b1026d8388c2ce31fe976176ab31f8851dfb28687609395c66acf",
+  "installed_sha256": "a9e8385b63c1e4e7dccf868ec554857a269a57abd912c861c71d0520d353ee26",
   "skills": {
     "vision": {
       "source": "kunchenguid/vision",
@@ -168,6 +168,12 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "upstream_sha256": "3528f1535d7eaa55d9f884c3b49f566a21d1154fcb5fdeb12ed03fb3769c9c51",
       "installed_sha256": "3528f1535d7eaa55d9f884c3b49f566a21d1154fcb5fdeb12ed03fb3769c9c51"
+    },
+    "grill-with-ui": {
+      "source": "jasonku09/grill-with-ui",
+      "commit": "fc0de407ff3ca5c981304afba0ecf059ed5ce6cd",
+      "upstream_sha256": "b0f22cf5bf1f2a50cf2ded54bfbda00cd47968ab6ab60009a491ea4cab5696fd",
+      "installed_sha256": "b0f22cf5bf1f2a50cf2ded54bfbda00cd47968ab6ab60009a491ea4cab5696fd"
     }
   }
 }
