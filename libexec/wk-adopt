@@ -4,7 +4,6 @@
 # ///
 """Add the project capsule to the git repo in the current directory. Existing files are left untouched."""
 import argparse
-import datetime
 import hashlib
 import json
 import re
@@ -122,7 +121,7 @@ def tracker_config(root: Path) -> None:
 def manifest(slug: str, project_type: str, stacks: list[str]) -> str:
     return (
         f'slug = "{slug}"\ntype = "{project_type}"\nstack = {toml_list(stacks)}\n'
-        'vault = "knowledge-base"\nself_merge = false\n\n'
+        'self_merge = false\n\n'
         "[vision]\nmin_commits = 20\nrefresh_days = 90\n\n[skip]\n"
     )
 
@@ -177,15 +176,7 @@ OLD_REPO_ID_TEXT = {
     "--repo id:<repoId> ": "--repo path:<primary checkout> ",
 }
 IGNORED = [".env", ".env.local", "mise.local.toml", ".claude/settings.local.json"]
-QUEUE = "~/.local/state/workspace-kit/sessions/{slug}/queue"
 AUTOMATIONS = {
-    "Wiki ingest: {slug}": [
-        "--trigger", "daily", "--time", "07:30", "--missed-run-grace-minutes", "720",
-        "--precheck", 'test -n "$(ls -A ' + QUEUE + ' 2>/dev/null)" || test -n "$(git -C {vault} status --porcelain -- raw 2>/dev/null)"',
-        "--prompt", "Run the wiki-ingest skill on every queued session, then stop.",
-        "--extra-agent-args=--model sonnet",
-    ],
-    "Wiki lint: {slug}": ["--trigger", "0 9 * * 6", "--prompt", "Run the wiki-lint skill, then stop.", "--extra-agent-args=--model sonnet"],
     "Worktree cleanup: {slug}": [
         "--trigger", "daily", "--time", "08:00", "--missed-run-grace-minutes", "720",
         "--precheck", 'cd "{root}" && "{kit}/bin/wk" worktree-cleanup --dry-run | grep -q "^would remove"', "--precheck-timeout", "300",
@@ -193,16 +184,6 @@ AUTOMATIONS = {
         "--extra-agent-args=--model haiku",
     ],
 }
-
-
-def create_vault(vault: Path, slug: str) -> None:
-    if vault.exists():
-        print(f"kept    {vault.name}/")
-        return
-    shutil.copytree(KIT / "templates/vault", vault)
-    for page in (vault / "wiki").glob("*.md"):
-        page.write_text(page.read_text().replace("__SLUG__", slug).replace("__DATE__", datetime.date.today().isoformat()))
-    print(f"created {vault.name}/")
 
 
 def ignore(root: Path) -> None:
@@ -214,13 +195,13 @@ def ignore(root: Path) -> None:
         print("updated .gitignore")
 
 
-def create_automations(root: Path, vault: Path, slug: str) -> None:
+def create_automations(root: Path, slug: str) -> None:
     existing = {a["name"] for a in json.loads(run("orca", "automations", "list", "--json"))["result"]["automations"]}
     for name_template, flags in AUTOMATIONS.items():
         name = name_template.format(slug=slug)
         if name in existing:
             continue
-        flags = [flag.format(slug=slug, vault=vault, root=root, kit=KIT) for flag in flags]
+        flags = [flag.format(slug=slug, root=root, kit=KIT) for flag in flags]
         run("orca", "automations", "create", "--name", name, *flags, "--provider", "claude",
             "--workspace", f"path:{root}", "--fresh-session", "--enabled", "--json")
         print(f"created automation '{name}'")
@@ -228,17 +209,6 @@ def create_automations(root: Path, vault: Path, slug: str) -> None:
     marker = Path.home() / ".local/state/workspace-kit/automations" / hashlib.sha1(str(root).encode()).hexdigest()
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text("".join(name.format(slug=slug) + "\n" for name in AUTOMATIONS))
-
-
-def allow_vault(settings_file: Path, vault: Path) -> None:
-    settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
-    directories = settings.setdefault("permissions", {}).setdefault("additionalDirectories", [])
-    if str(vault) in directories:
-        return
-    directories.append(str(vault))
-    settings_file.parent.mkdir(parents=True, exist_ok=True)
-    settings_file.write_text(json.dumps(settings, indent=2) + "\n")
-    print(f"allowed the vault in {settings_file}")
 
 
 def write_new(path: Path, text: str, name: str = "") -> bool:
@@ -283,7 +253,7 @@ def main() -> None:
             parser.error(f"unknown stack '{stack}'")
     primary = Path(run("git", "rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parent
     manifest_file = root / ".workspace-kit.toml"
-    # The slug names the session queue and the automations: a clone in a folder of another name keeps the committed one.
+    # The slug names the automations: a clone in a folder of another name keeps the committed one.
     slug = (tomllib.loads(manifest_file.read_text()).get("slug") if manifest_file.exists() else None) or primary.name.lower()
     repo_id = orca_repo_id(primary)
     base = run("git", "-C", str(primary), "branch", "--show-current").strip()
@@ -308,15 +278,11 @@ def main() -> None:
             shutil.copy(template, target)
             print(f"created {target.relative_to(root)}")
     drop_personal_values(root, primary)
-    create_vault(root / "knowledge-base", slug)
     ignore(root)
-    vault = primary / "knowledge-base"
-    allow_vault(root / ".claude/settings.local.json", vault)
     if (primary / ".workspace-kit.toml").exists():
-        allow_vault(primary / ".claude/settings.local.json", vault)
-        create_automations(primary, vault, slug)
+        create_automations(primary, slug)
     else:
-        print("waiting for the merge: the Orca automations and the vault permission in the main checkout")
+        print("waiting for the merge: the Orca automation of the main checkout")
     if args.agents:
         subprocess.run([str(KIT / "bin/wk"), "agents-sync", "--project", str(root), *args.agents], check=True)
 

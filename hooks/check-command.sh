@@ -33,7 +33,7 @@ while IFS=$'\t' read -r kind folder value; do
       value=$(printf '%s' "$value" | LC_ALL=C tr -d '\000-\037\177')
       value=${value:0:200}
       grep -Eq "$conventional|$written_by_git" <<<"$value" \
-        || block "the commit message starts with \"$value\", which is not a conventional commit. Start the first line with a type, a colon and a space, for example \`fix: keep the queue file when ingest fails\`. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. A scope and \`!\` may follow the type: \`feat(board)!: ...\`."
+        || block "the commit message starts with \"$value\", which is not a conventional commit. Start the first line with a type, a colon and a space, for example \`fix: keep the pin when the sync fails\`. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. A scope and \`!\` may follow the type: \`feat(board)!: ...\`."
       ;;
   esac
 done <<<"$calls"

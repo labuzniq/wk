@@ -27,11 +27,7 @@ setup_home() {
   touch "$ORCA_STUB/calls" "$GH_STUB/calls" "$NPX_STUB/calls" "$CLAUDE_STUB/calls"
   printf '[user]\n  name = Test\n  email = test@example.com\n[init]\n  defaultBranch = main\n' > "$HOME/.gitconfig"
   printf 'projects_root = "%s"\nkit = "%s"\n' "$HOME/projects" "$HOME/kit" > "$HOME/.config/workspace-kit/config.toml"
-  # A stand-in shared vault, so the doctor has no gap; `no_shared_vault` takes it away again.
-  printf 'shared_vault = "%s"\n' "$HOME/shared-vault" >> "$HOME/.config/workspace-kit/config.toml"
-  mkdir -p "$HOME/shared-vault" "$state"
-  touch "$HOME/shared-vault/CLAUDE.md"
-  echo "$HOME/shared-vault" > "$state/shared-vault-ready"
+  mkdir -p "$state"
 
   # The installed kit: the real templates, and a lock file that matches one stand-in agent.
   mkdir -p "$HOME/kit/agents" "$HOME/.claude/agents/ecc" "$HOME/.claude/skills"
@@ -52,17 +48,9 @@ setup_home() {
     '{installed_sha256: $sha, skills: {"setup-matt-pocock-skills": {}}}' > "$HOME/kit/skills.lock"
 }
 
-# installed_only: the kit state of a person who ran install.sh and nothing else: only their shared vault is set up.
 installed_only() {
   rm -r "$state"
   mkdir -p "$state"
-  echo "$HOME/shared-vault" > "$state/shared-vault-ready"
-}
-
-# no_shared_vault: the home of a kit installed before the shared vault existed.
-no_shared_vault() {
-  rm -rf "$HOME/shared-vault" "$state/shared-vault-ready"
-  sed -i '' '/^shared_vault = /d' "$HOME/.config/workspace-kit/config.toml"
 }
 
 # new_repo <path>: a git repo with one commit on main.

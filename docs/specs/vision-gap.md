@@ -104,6 +104,8 @@ Order: `kit-test-harness` and `proof-first-review` can start at once. Every othe
 
 ## shared-vault
 
+**Dropped on 2026-12-05:** the vault system is removed; see `docs/adr/0002-code-is-the-documentation.md`.
+
 **What to build:** Lessons that hold across projects (about Orca, the agents and the kit itself) live in one shared vault outside any repo. Orca automations sort lessons between the project vault and the shared vault and keep both in order. Every session can read both.
 
 **Acceptance criteria**
@@ -118,6 +120,8 @@ Order: `kit-test-harness` and `proof-first-review` can start at once. Every othe
 
 ## corrections-to-checks
 
+**Dropped on 2026-12-05:** the vault system is removed; see `docs/adr/0002-code-is-the-documentation.md`.
+
 **What to build:** When the owner has made the same correction in three sessions of a project, it becomes a check (a lint rule, a test, a hook or a doctor line), committed on its own, with a one-line report that names how to revert it. It becomes a line in the project's instructions only when no check can express it.
 
 **Acceptance criteria**
@@ -131,6 +135,8 @@ Order: `kit-test-harness` and `proof-first-review` can start at once. Every othe
 **Blocked by:** `kit-test-harness`
 
 ## corrections-reach-kit
+
+**Dropped on 2026-12-05:** the vault system is removed; see `docs/adr/0002-code-is-the-documentation.md`.
 
 **What to build:** When the same correction shows up in three projects, the check or the instruction line lands in this repo instead of in each project, the same way: one commit of its own, offered as a pull request, with a one-line report that names how to revert it.
 
@@ -197,13 +203,13 @@ Order: `kit-test-harness` and `proof-first-review` can start at once. Every othe
 
 ## codex-support
 
-**What to build:** A ticket can be worked by Claude Code or by Codex. Codex gets the same global instructions and skills, the same hooks where Codex has them, and its sessions are captured into the wiki.
+**What to build:** A ticket can be worked by Claude Code or by Codex. Codex gets the same global instructions and skills, the same hooks where Codex has them, and its sessions are captured into the wiki (session capture was dropped on 2026-12-05, see `docs/adr/0002-code-is-the-documentation.md`).
 
 **Acceptance criteria**
 
 - Each claim about Codex is tested on a real machine or marked "docs" or "open" in the verified-facts record, with the same result words it uses today.
 - The installer sets up Codex only when Codex is installed, and prints what it did.
-- A finished Codex session is queued and ingested like a Claude Code session.
+- A finished Codex session is queued and ingested like a Claude Code session. Dropped on 2026-12-05 with the vault system (`docs/adr/0002-code-is-the-documentation.md`).
 - Where Codex lacks a hook the kit relies on, the gap is written down, not worked around silently.
 
 **Blocked by:** `kit-test-harness`, `second-person`

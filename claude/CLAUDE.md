@@ -14,6 +14,7 @@
 - If `GLOSSARY.md` or `docs/adr/` exist, read them and use their vocabulary.
 
 ## Documentation
+- The code is the documentation. Write no file whose only reader is an agent: no wiki, no notes about the code, no summaries of sessions.
 - Committed thinking has three folders: `docs/specs/` for what and why, `docs/plans/` for the ordered build checklist, `docs/adr/` for a decision the code cannot show.
 - Write no code comments. Four kinds may stay: a legal header, a doc comment that defines a public API (Application Programming Interface), a note on behavior forced by an outside dependency, and a link to an issue.
 - Run `pstack:no-comments` before you open a pull request.
@@ -21,7 +22,7 @@
 ## Orca owns worktrees and tasks
 - Load the `orca-cli` skill before any worktree, terminal, browser or board operation.
 - A ticket is an issue in the project's tracker (`docs/agents/issue-tracker.md`). A workspace is where one ticket is worked on: create it when work on the ticket starts, linked to its issue, never to hold a ticket for later.
-- The tracker and the Workspace Board are the only task lists; TODO lists stay out of files, docs and the vault.
+- The tracker and the Workspace Board are the only task lists; TODO lists stay out of files and docs.
 - Keep the card status true:
 
   | Event | Status |
@@ -81,8 +82,3 @@ Specialists by what changed:
 - Build failure → build-error-resolver (Swift, Xcode, SPM (Swift Package Manager) → swift-build-resolver).
 - Slow path or memory concern → performance-optimizer.
 - Cleanup after implementation, when I ask → code-simplifier.
-
-## Knowledge base
-- Each project has its own vault, and one shared vault holds the lessons about Orca, the agents and the kit; the session-start context names both paths. Before non-trivial work, read the project vault's `wiki/index.md` and `wiki/overview.md`, and the shared vault's `wiki/learnings.md`.
-- When I say "note this" or "remember this", append a dated note to the vault's `raw/inbox/`.
-- Session capture is automatic. End sessions without a closing command.

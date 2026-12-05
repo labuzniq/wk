@@ -30,7 +30,6 @@ setup() {
   [[ "$output" == *"waiting for the merge"* ]]
   is "$(cat "$ORCA_STUB/automations.json")" "[]"
   [ ! -e "$project/.claude" ]
-  [ -f "$worktree/.claude/settings.local.json" ]
 }
 
 @test "a run that failed before the pull request was opened can be run again" {
@@ -68,16 +67,6 @@ setup() {
   run "$kit/bin/wk" adopt-pr --confirmed
   [ "$status" -eq 0 ]
   grep -q "^pr create" "$GH_STUB/calls"
-}
-
-@test "a private file that would be committed stops the run before the push" {
-  printf '.env\n.env.local\nmise.local.toml\n.claude/settings.local.json\n!.claude/settings.local.json\n' > .gitignore
-  git add .gitignore
-  git commit -q -m "chore: odd ignore rules"
-  run "$kit/bin/wk" adopt-pr
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"private and must not be committed"*".claude/settings.local.json"* ]]
-  is "$(git -C "$HOME/origin.git" branch --list | wc -l | tr -d ' ')" 1
 }
 
 @test "--decline remembers the no without a pull request" {
@@ -138,11 +127,11 @@ setup() {
   [ ! -e "$state/declined" ]
 }
 
-@test "after the merge, wk adopt in the main checkout creates the automations and the doctor gap goes away" {
+@test "after the merge, wk adopt in the main checkout creates the automation and the doctor gap goes away" {
   "$kit/bin/wk" adopt-pr
   git merge -q --no-ff -m "merge capsule" test/workspace-kit-capsule
-  [[ "$("$kit/bin/wk" doctor)" == *"automations: the wiki automations are not created yet"* ]]
+  [[ "$("$kit/bin/wk" doctor)" == *"automations: the worktree cleanup automation is not created yet"* ]]
   "$kit/libexec/wk-adopt" > /dev/null
-  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json" | sort | paste -sd, -)" "Wiki ingest: legacy,Wiki lint: legacy,Worktree cleanup: legacy"
+  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json" | sort | paste -sd, -)" "Worktree cleanup: legacy"
   [[ "$("$kit/bin/wk" doctor)" != *"automations"* ]]
 }

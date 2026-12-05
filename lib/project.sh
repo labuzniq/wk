@@ -7,10 +7,4 @@ state_dir="$HOME/.local/state/workspace-kit"
 
 manifest_value() { sed -n "s/^$1 = \"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" "$manifest" | head -1; }
 
-vault_dir() {
-  local vault
-  vault=$(manifest_value vault)
-  case "$vault" in /*) echo "$vault" ;; *) echo "$primary/$vault" ;; esac
-}
-
 path_key() { printf '%s' "$1" | shasum | cut -d' ' -f1; }

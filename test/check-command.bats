@@ -115,7 +115,7 @@ EOF"
 
 @test "a commit message that is not a conventional commit is blocked with an example" {
   blocked 'git commit -m "wip"'
-  [[ "$output" == *'starts with "wip"'* && "$output" == *'fix: keep the queue file when ingest fails'* ]]
+  [[ "$output" == *'starts with "wip"'* && "$output" == *'fix: keep the pin when the sync fails'* ]]
   blocked "git commit -am 'Added the login page'"
   blocked 'git commit --message="feat add login"'
   blocked 'git commit -m "feat:no space"'

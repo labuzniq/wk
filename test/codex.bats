@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Codex next to Claude Code: the installer part for Codex, and a Codex session through the queue and `wk transcript`.
+# Codex next to Claude Code: the installer part for Codex and the session-start hook.
 
 # shellcheck disable=SC2154 # kit, state and the helpers come from helpers.bash
 load helpers
@@ -17,7 +17,6 @@ setup() {
   chmod +x "$copy/bin/wk" "$HOME/codex-bin/codex"
   agents_md="$HOME/.codex/AGENTS.md"
   hooks="$HOME/.codex/hooks.json"
-  demo="$HOME/projects/demo"
 }
 
 install() { run "$copy/install.sh" "$HOME/projects"; }
@@ -40,7 +39,7 @@ kit_block() { awk '/^<!-- workspace-kit:end/ {exit} on {print} /^<!-- workspace-
   is "$(grep -c Codex <<<"$output")" 1
   has "skipped Codex: 'codex' is not on PATH"
   [ ! -e "$HOME/.codex" ]
-  [ ! -e "$HOME/.agents/skills/wiki-ingest" ]
+  [ ! -e "$HOME/.agents/skills/project-setup" ]
 }
 
 @test "with codex on PATH, Codex gets the shared instructions, the kit's skills and the hooks it has events for" {
@@ -49,13 +48,9 @@ kit_block() { awk '/^<!-- workspace-kit:end/ {exit} on {print} /^<!-- workspace-
   is "$(kit_block "$agents_md")" "$(cat "$copy/claude/CLAUDE.md")"
   grep -q '^# My instructions' "$agents_md"
   has "wrote $agents_md"
-  for skill in project-setup wiki-ingest wiki-lint; do
-    is "$(readlink "$HOME/.agents/skills/$skill")" "$copy/skills/$skill"
-  done
-  is "$(jq -r '.hooks | keys | join(" ")' "$hooks")" "PreCompact SessionEnd SessionStart Stop"
+  is "$(readlink "$HOME/.agents/skills/project-setup")" "$copy/skills/project-setup"
+  is "$(jq -r '.hooks | keys | join(" ")' "$hooks")" "SessionStart Stop"
   is "$(jq -r '.hooks.SessionStart[0] | .matcher + " " + .hooks[0].command' "$hooks")" "startup|resume $copy/hooks/session-start.sh"
-  is "$(jq -r '.hooks.SessionEnd[0].hooks[0].command' "$hooks")" "$copy/hooks/enqueue-session.sh"
-  is "$(jq -r '.hooks.PreCompact[0].hooks[0].command' "$hooks")" "$copy/hooks/enqueue-session.sh"
   is "$(jq -r '.hooks.Stop[0].hooks[0].command' "$hooks")" "$copy/hooks/stop.sh"
   has "merged hooks into $hooks"
   has "open /hooks in Codex"
@@ -113,65 +108,10 @@ kit_block() { awk '/^<!-- workspace-kit:end/ {exit} on {print} /^<!-- workspace-
 }
 
 @test "a skill folder the person put in ~/.agents/skills under a kit skill's name is kept" {
-  mkdir -p "$HOME/.agents/skills/wiki-lint"
+  mkdir -p "$HOME/.agents/skills/project-setup"
   with_codex install
-  [ ! -L "$HOME/.agents/skills/wiki-lint" ]
-  has "kept real folder $HOME/.agents/skills/wiki-lint"
-}
-
-# A Codex rollout file in the format the Codex source writes (codex-rs/history, codex-rs/protocol/src/models.rs).
-codex_rollout() {
-  cat <<'JSONL'
-{"timestamp":"2026-11-24T10:00:00.000Z","type":"session_meta","payload":{"id":"019a-codex","session_id":"019a-codex","timestamp":"2026-11-24T10:00:00.000Z","cwd":"/work","originator":"codex_cli_rs","cli_version":"0.99.0"}}
-{"timestamp":"2026-11-24T10:00:00.001Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"<permissions instructions>sandbox</permissions instructions>"}]}}
-{"timestamp":"2026-11-24T10:00:00.002Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for /work\n\n<INSTRUCTIONS>\nUse simple English.\n</INSTRUCTIONS>"},{"type":"input_text","text":"<environment_context>\n  <cwd>/work</cwd>\n</environment_context>"}]}}
-{"timestamp":"2026-11-24T10:00:01.000Z","type":"turn_context","payload":{"cwd":"/work","model":"gpt-5"}}
-{"timestamp":"2026-11-24T10:00:01.001Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Add a login page"}]}}
-{"timestamp":"2026-11-24T10:00:01.002Z","type":"event_msg","payload":{"type":"user_message","message":"Add a login page"}}
-{"timestamp":"2026-11-24T10:00:02.000Z","type":"response_item","payload":{"type":"reasoning","summary":[]}}
-{"timestamp":"2026-11-24T10:00:02.001Z","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"ls\"]}","call_id":"c1"}}
-{"timestamp":"2026-11-24T10:00:03.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Done: login.html"}]}}
-{"timestamp":"2026-11-24T10:00:03.001Z","type":"event_msg","payload":{"type":"agent_message","message":"Done: login.html"}}
-{"timestamp":"2026-11-24T10:00:04.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<ide_context>open file: a.ts</ide_context>\n## My request for Codex:\nUse a form"}]}}
-JSONL
-}
-
-@test "wk transcript reads a Codex rollout: user and assistant text, without injected context, tool calls or event copies" {
-  codex_rollout > "$HOME/rollout.jsonl"
-  run "$kit/bin/wk" transcript "$HOME/rollout.jsonl"
-  [ "$status" -eq 0 ]
-  is "$output" $'user_turns: 2\n\n## user\nAdd a login page\n\n## assistant\nDone: login.html\n\n## user\nUse a form'
-}
-
-@test "wk transcript still reads a Claude Code transcript" {
-  printf '%s\n' \
-    '{"type":"user","message":{"role":"user","content":"Fix the bug"}}' \
-    '{"type":"assistant","message":{"content":[{"type":"text","text":"Fixed"},{"type":"tool_use","name":"Bash"}]}}' \
-    '{"type":"user","isSidechain":true,"message":{"content":"subagent"}}' > "$HOME/claude.jsonl"
-  run "$kit/bin/wk" transcript "$HOME/claude.jsonl"
-  is "$output" $'user_turns: 1\n\n## user\nFix the bug\n\n## assistant\nFixed'
-}
-
-@test "a finished Codex session is queued like a Claude Code session, and its transcript reads" {
-  new_repo "$demo"
-  printf 'slug = "demo"\ntype = "code"\nvault = "knowledge-base"\n' > "$demo/.workspace-kit.toml"
-  codex_rollout > "$HOME/rollout.jsonl"
-  # The fields of Codex's SessionEnd input, from codex-rs/hooks/schema/generated/session-end.command.input.schema.json.
-  jq -n --arg cwd "$demo" --arg path "$HOME/rollout.jsonl" \
-    '{session_id: "019a-codex", transcript_path: $path, cwd: $cwd, hook_event_name: "SessionEnd", reason: "other"}' \
-    | "$kit/hooks/enqueue-session.sh"
-  entry=$(cat "$state"/sessions/demo/queue/*-019a-codex.json)
-  is "$(jq -r '[.session_id, .project_slug, .event] | join(" ")' <<<"$entry")" "019a-codex demo SessionEnd"
-  run "$kit/bin/wk" transcript "$(jq -r .transcript_path <<<"$entry")"
-  is "$(head -1 <<<"$output")" "user_turns: 2"
-}
-
-@test "a session without a transcript (a Codex ephemeral session) queues nothing" {
-  new_repo "$demo"
-  printf 'slug = "demo"\ntype = "code"\nvault = "knowledge-base"\n' > "$demo/.workspace-kit.toml"
-  jq -n --arg cwd "$demo" '{session_id: "e1", transcript_path: null, cwd: $cwd, hook_event_name: "SessionEnd", reason: "other"}' \
-    | "$kit/hooks/enqueue-session.sh"
-  [ ! -d "$state/sessions/demo/queue" ] || is "$(ls "$state/sessions/demo/queue")" ""
+  [ ! -L "$HOME/.agents/skills/project-setup" ]
+  has "kept real folder $HOME/.agents/skills/project-setup"
 }
 
 # The fields of Codex's SessionStart input, from codex-rs/hooks/schema/generated/session-start.command.input.schema.json.
@@ -222,15 +162,6 @@ codex_session_starts() {
   with_codex install
   is "$(readlink "$hooks")" ../dotfiles/hooks.json
   is "$(jq -r '.hooks.Stop[0].hooks[0].command' "$HOME/dotfiles/hooks.json")" "$copy/hooks/stop.sh"
-}
-
-@test "an assistant answer that is one tagged block (a Codex plan) is kept" {
-  printf '%s\n' \
-    '{"timestamp":"t","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Plan the login page"}]}}' \
-    '{"timestamp":"t","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"<proposed_plan>\n1. Form\n</proposed_plan>"}]}}' \
-    '{"timestamp":"t","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"# AGENTS.md instructions are read"}]}}' > "$HOME/plan.jsonl"
-  run "$kit/bin/wk" transcript "$HOME/plan.jsonl"
-  is "$output" $'user_turns: 1\n\n## user\nPlan the login page\n\n## assistant\n<proposed_plan>\n1. Form\n</proposed_plan>\n\n## assistant\n# AGENTS.md instructions are read'
 }
 
 @test "the doctor reports a Codex copy of the shared instructions older than the kit's, and the installer fixes it" {
