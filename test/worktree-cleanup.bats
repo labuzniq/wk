@@ -14,12 +14,13 @@ setup() {
 project() {
   new_repo "$2"
   git -C "$2" worktree add -q -b task "$3"
+  git -C "$2" update-ref refs/remotes/origin/main main
   jq -c --arg id "$1" --arg path "$2" '. + [{id: $id, path: $path, kind: "git", displayName: ($path | split("/") | last)}]' "$ORCA_STUB/repos.json" > "$ORCA_STUB/repos.json.new"
   mv "$ORCA_STUB/repos.json.new" "$ORCA_STUB/repos.json"
   jq -n --arg id "$1" --arg repo "$2" --arg tree "$3" \
     '{result: {truncated: false, worktrees: [
       {id: "\($id)::main", path: $repo, branch: "refs/heads/main", isMainWorktree: true, displayName: "main"},
-      {id: "\($id)::task", path: $tree, branch: "refs/heads/task", baseRef: "main", isMainWorktree: false, displayName: "task"}
+      {id: "\($id)::task", path: $tree, branch: "refs/heads/task", baseRef: "refs/remotes/origin/main", isMainWorktree: false, displayName: "task"}
     ]}}' > "$ORCA_STUB/list-$1.json"
 }
 
@@ -29,8 +30,8 @@ list() {
 }
 
 commit() { git -C "$tree" commit -q --allow-empty -m "feat: work"; }
-merge() { git -C "$repo" merge -q --no-ff -m "merge task" task; }
-two_days_old() { touch -t "$(date -v-2d +%Y%m%d%H%M)" "${1:-$tree}/.git"; }
+merge() { git -C "$repo" merge -q --no-ff -m "merge task" task && git -C "$repo" update-ref refs/remotes/origin/main main; }
+waited() { touch -t "$(date -v-15d +%Y%m%d%H%M)" "${1:-$tree}/.git"; }
 pull_request() { jq -n --arg state "$1" --arg head "$2" '{state: $state, headRefOid: $head}' > "$GH_STUB/pr.json"; }
 
 removed() { grep -qx -- "worktree rm --worktree id:${1:-repo-1}::task --json" "$ORCA_STUB/calls"; }
@@ -42,11 +43,11 @@ not_removed() {
 @test "a worktree whose branch is merged is removed, and its branch is kept" {
   commit
   merge
-  two_days_old
+  waited
   run "$kit/bin/wk" worktree-cleanup
   [ "$status" -eq 0 ]
   removed
-  has "$output" "removed  demo/task: branch task holds no commit that is not in main; the branch stays"
+  has "$output" "removed  demo/task: branch task holds no commit that is not in origin/main, and the worktree is 15 days old; the branch stays"
   has "$output" "worktree-cleanup: removed 1, kept 0"
   if grep -e "--delete-branch" -e "--force" "$ORCA_STUB/calls"; then return 1; fi
 }
@@ -60,25 +61,25 @@ not_removed() {
   has "$output" "removed  demo/task: the pull request of branch task is merged; the branch stays"
 }
 
-@test "a new worktree with no commit of its own is kept for a day" {
+@test "a new worktree with no commit of its own is kept for 14 days" {
   run "$kit/bin/wk" worktree-cleanup
   [ "$status" -eq 0 ]
   not_removed
-  has "$output" "kept     demo/task: branch task holds no commit that is not in main, and the worktree is less than a day old"
+  has "$output" "kept     demo/task: branch task holds no commit that is not in origin/main; without a merged pull request it is removed 14 days after it was created, and it is 0 days old"
 }
 
-@test "a worktree with no commit of its own is removed once it is a day old" {
-  two_days_old
+@test "a worktree with no commit of its own is removed once it is 14 days old" {
+  waited
   "$kit/bin/wk" worktree-cleanup
   removed
 }
 
 @test "a branch that is not merged is kept" {
   commit
-  two_days_old
+  waited
   run "$kit/bin/wk" worktree-cleanup
   not_removed
-  has "$output" "kept     demo/task: branch task is not merged, and GitHub shows no merged pull request for its newest commit"
+  has "$output" "kept     demo/task: branch task is not merged, and it has no pull request"
 }
 
 @test "a commit made after the pull request was merged keeps the worktree" {
@@ -99,7 +100,7 @@ not_removed() {
 @test "a worktree with an untracked file is kept and reported" {
   commit
   merge
-  two_days_old
+  waited
   touch "$tree/notes.txt"
   run "$kit/bin/wk" worktree-cleanup
   not_removed
@@ -111,7 +112,7 @@ not_removed() {
   git -C "$tree" add file.txt
   git -C "$tree" commit -q -m "feat: file"
   merge
-  two_days_old
+  waited
   echo two > "$tree/file.txt"
   run "$kit/bin/wk" worktree-cleanup
   not_removed
@@ -122,7 +123,7 @@ not_removed() {
   list '.result.worktrees[0].isMainWorktree = false'
   commit
   merge
-  two_days_old
+  waited
   "$kit/bin/wk" worktree-cleanup
   removed
   if grep "worktree rm --worktree id:repo-1::main" "$ORCA_STUB/calls"; then return 1; fi
@@ -132,10 +133,10 @@ not_removed() {
   list 'del(.result.worktrees[1].baseRef)'
   commit
   merge
-  two_days_old
+  waited
   run "$kit/bin/wk" worktree-cleanup
   not_removed
-  has "$output" "kept     demo/task: branch task is not merged, and GitHub"
+  has "$output" "kept     demo/task: branch task is not merged, and it has no pull request"
   pull_request MERGED "$(git -C "$tree" rev-parse HEAD)"
   "$kit/bin/wk" worktree-cleanup
   removed
@@ -144,7 +145,7 @@ not_removed() {
 @test "the worktree the command runs in is kept" {
   commit
   merge
-  two_days_old
+  waited
   mkdir "$tree/sub"
   cd "$tree/sub"
   run "$kit/bin/wk" worktree-cleanup
@@ -171,8 +172,8 @@ not_removed() {
 
 @test "the worktrees of every repo Orca knows are checked, from a folder outside any repo" {
   project repo-2 "$HOME/projects/other" "$HOME/worktrees/other-task"
-  two_days_old
-  two_days_old "$HOME/worktrees/other-task"
+  waited
+  waited "$HOME/worktrees/other-task"
   run "$kit/bin/wk" worktree-cleanup
   [ "$status" -eq 0 ]
   removed repo-1
@@ -183,7 +184,7 @@ not_removed() {
 
 @test "a repo whose worktrees Orca does not list is reported, and the other repos are still checked" {
   project repo-2 "$HOME/projects/other" "$HOME/worktrees/other-task"
-  two_days_old "$HOME/worktrees/other-task"
+  waited "$HOME/worktrees/other-task"
   echo '{"ok": false, "error": {"message": "repo_not_found"}}' > "$ORCA_STUB/list-repo-1.json"
   run "$kit/bin/wk" worktree-cleanup
   [ "$status" -eq 1 ]
@@ -211,7 +212,7 @@ not_removed() {
 @test "--dry-run removes nothing and says what would be removed" {
   commit
   merge
-  two_days_old
+  waited
   run "$kit/bin/wk" worktree-cleanup --dry-run
   [ "$status" -eq 0 ]
   not_removed
@@ -222,7 +223,7 @@ not_removed() {
 @test "a run leaves no file of its own behind" {
   commit
   merge
-  two_days_old
+  waited
   "$kit/bin/wk" worktree-cleanup --dry-run
   is "$(find "$state" -type f | wc -l | tr -d ' ')" 0
 }
@@ -230,7 +231,7 @@ not_removed() {
 @test "when Orca refuses a removal, the worktree is reported as kept and the run fails" {
   commit
   merge
-  two_days_old
+  waited
   echo "worktree is locked" > "$ORCA_STUB/rm-fails"
   run "$kit/bin/wk" worktree-cleanup
   [ "$status" -eq 1 ]
@@ -257,4 +258,72 @@ not_removed() {
   run "$kit/bin/wk" worktree-cleanup --force
   [ "$status" -eq 2 ]
   has "$output" "usage: wk worktree-cleanup [--dry-run]"
+}
+
+@test "a worktree that holds an ignored file found nowhere else is kept and names the file" {
+  echo ".env" > "$repo/.gitignore"
+  git -C "$repo" add .gitignore
+  git -C "$repo" commit -q -m "chore: ignore the env file"
+  git -C "$tree" merge -q main
+  merge
+  waited
+  echo "TOKEN=only-here" > "$tree/.env"
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  has "$output" "it holds ignored files that exist nowhere else: .env"
+  not_removed
+}
+
+@test "an ignored file that is a copy of the one in the main checkout, and a rebuildable folder, do not keep a worktree" {
+  printf '.env\nnode_modules\n' > "$repo/.gitignore"
+  git -C "$repo" add .gitignore
+  git -C "$repo" commit -q -m "chore: ignore the env file"
+  git -C "$tree" merge -q main
+  merge
+  waited
+  echo "TOKEN=shared" > "$repo/.env"
+  cp "$repo/.env" "$tree/.env"
+  mkdir "$tree/node_modules"
+  touch "$tree/node_modules/package.js"
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  removed
+}
+
+@test "when GitHub cannot be asked, the worktree is kept, the reason is printed and the run fails" {
+  commit
+  touch "$GH_STUB/down"
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 1 ]
+  has "$output" "GitHub could not be asked about branch task: gh stand-in: error connecting to api.github.com"
+  not_removed
+}
+
+@test "a branch with no pull request is kept and the run succeeds" {
+  commit
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  has "$output" "branch task is not merged, and it has no pull request"
+  not_removed
+}
+
+@test "a base that is a local branch is not trusted: only a merged pull request removes the worktree" {
+  list '.result.worktrees[1].baseRef = "main"'
+  commit
+  merge
+  waited
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  not_removed
+}
+
+@test "a worktree on no branch is kept" {
+  commit
+  git -C "$tree" checkout -q --detach
+  list 'del(.result.worktrees[1].branch)'
+  waited
+  run "$kit/bin/wk" worktree-cleanup
+  [ "$status" -eq 0 ]
+  has "$output" "it is on no branch"
+  not_removed
 }

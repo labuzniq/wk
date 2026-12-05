@@ -55,3 +55,21 @@ remove() { jq -n --arg path "$tree" '{worktree_path: $path}' | "$kit/hooks/workt
   if grep "worktree rm" "$ORCA_STUB/calls"; then return 1; fi
   is "$(grep -c "^worktree set" "$ORCA_STUB/calls" || true)" 0
 }
+
+@test "a subagent worktree with an ignored file found nowhere else is left in place" {
+  echo ".env" > "$repo/.gitignore"
+  git -C "$repo" add .gitignore
+  git -C "$repo" commit -q -m "chore: ignore the env file"
+  subagent_worktree
+  echo "TOKEN=only-here" > "$tree/.env"
+  remove
+  if grep "worktree rm" "$ORCA_STUB/calls"; then return 1; fi
+}
+
+@test "a subagent worktree whose base Orca does not know is left in place" {
+  subagent_worktree
+  jq 'del(.result.worktree.baseRef)' "$ORCA_STUB/current.json" > "$ORCA_STUB/current.new"
+  mv "$ORCA_STUB/current.new" "$ORCA_STUB/current.json"
+  remove
+  if grep "worktree rm" "$ORCA_STUB/calls"; then return 1; fi
+}

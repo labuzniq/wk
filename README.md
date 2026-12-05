@@ -5,7 +5,7 @@ A small kit that joins [Orca](https://orca.dev), Claude Code and the [open-pstac
 ## What it does
 
 - **Every worktree is an Orca workspace.** When Claude Code asks for a worktree (for itself or for a subagent), a hook creates it through Orca. A raw `git worktree add` is blocked, with a message that names the right command.
-- **Old worktrees go away by themselves.** One daily Orca automation, "Worktree cleanup", removes a worktree when its branch is merged and it holds no uncommitted or untracked files. The branch stays.
+- **Old worktrees go away by themselves.** One daily Orca automation, "Worktree cleanup", removes a worktree when its pull request is merged and it holds no uncommitted, untracked or ignored files of its own. The branch stays.
 - **Idea to shipped code.** The shared instructions send every build task into `pstack:poteto-mode`. pstack owns review and merge. For thinking, the kit installs four of [Matt Pocock's skills](https://github.com/mattpocock/skills) (`domain-modeling`, `grilling`, `setup-matt-pocock-skills`, `wayfinder`), [`vision`](https://github.com/kunchenguid/vision) and [grill-with-ui](https://github.com/jasonku09/grill-with-ui), an interview on a local browser page.
 - **Three rule checks.** Before a Bash call, a hook blocks `git worktree add`, a force-push to main and a commit message that is not a conventional commit. See [`docs/rules.md`](docs/rules.md).
 
@@ -52,7 +52,7 @@ Both files in `~/.claude` are backed up to `~/.claude/backup/<timestamp>/` befor
 
 | Command | What it does |
 |---|---|
-| `wk worktree-cleanup [--dry-run]` | For every repo Orca knows: remove the worktrees whose branch is merged and that hold no uncommitted or untracked files; print each worktree and why it was removed or kept |
+| `wk worktree-cleanup [--dry-run]` | For every repo Orca knows: remove the worktrees whose pull request is merged and that hold no uncommitted, untracked or ignored files of their own; print each worktree and why it was removed or kept |
 | `wk skills-sync` | Install the pinned third-party skills, with their recorded patches |
 
 ## Checking the kit
@@ -80,7 +80,12 @@ docs/            decision records (adr/), verified facts, and which rule is a ch
 ## Good to know
 
 - If Orca is not running, Claude Code cannot create worktrees: the kit routes them through Orca on purpose and has no fallback.
-- `wk worktree-cleanup` works from any folder. It never removes the worktree it runs in, and never a repo's main checkout. A branch counts as merged when it holds no commit that is not in its base branch, or when GitHub shows a merged pull request for its newest commit. A worktree with no commit of its own is kept for its first day, so that a new worktree is not taken for a merged one. Try it with `wk worktree-cleanup --dry-run`.
+- `wk worktree-cleanup` works from any folder. It never removes the worktree it runs in, and never a repo's main checkout. Try it with `wk worktree-cleanup --dry-run`. Its rules, in the order it checks them:
+  1. A worktree with uncommitted or untracked files is kept.
+  2. A worktree with an ignored file that exists nowhere else is kept, and the file is named. A copy of a file in the main checkout (such as `.env`) and folders that can be rebuilt (such as `node_modules`) do not count.
+  3. A worktree whose newest commit is the head of a merged pull request on GitHub is removed.
+  4. A worktree whose newest commit is already in its base branch on the remote, and that has no merged pull request, is removed 14 days after it was created. This covers a worktree that never got a commit.
+  5. Everything else is kept. When GitHub cannot be asked, the worktree is kept and the run fails, so the failure shows in Orca.
 - One exception to the daily run: a worktree Claude Code made for a subagent is removed with its branch when the subagent ends and left nothing in it.
 - The automation runs on Haiku, the cheapest model that does the job. To stop the runs: `orca automations remove <id>`; the installer does not create the automation again until you delete `~/.local/state/workspace-kit/worktree-cleanup-automation`.
 - Each skill is pinned to one commit in `skills.txt` (`owner/repo#<commit>`), and the plugin in `plugins.txt`. This repo holds none of their text. Nothing moves a pin by itself: change the commit, run `wk skills-sync` (it writes `skills.lock`), or run the installer for the plugin.
@@ -102,9 +107,11 @@ Can wait, because nothing reads these any more:
 
 1. Every folder and file under `~/.local/state/workspace-kit/` except `worktree-cleanup-automation`.
 2. The lines `projects_root = ...` and `shared_vault = ...` in `~/.config/workspace-kit/config.toml`.
-3. In each project, the files of the old project template that you do not use yourself: `.workspace-kit.toml`, `orca.yaml`, `.worktreeinclude`, `checks/starter/` and `checks/README.md`, `docs/agents/`, and the "Agent skills" block in the project's `CLAUDE.md`. `mise.toml` was written by the kit too, but it is a normal mise file; keep it if you use mise.
+3. In each project, the files of the old project template that you do not use yourself (keep `orca.yaml` and `.worktreeinclude` when you want Orca to set up new worktrees, and `docs/agents/`, which `wayfinder` reads to find the issue tracker): `.workspace-kit.toml`, `orca.yaml`, `.worktreeinclude`, `checks/starter/` and `checks/README.md`, and the "Agent skills" block in the project's `CLAUDE.md`. `mise.toml` was written by the kit too, but it is a normal mise file; keep it if you use mise.
 4. The shared vault (by default `~/.local/share/workspace-kit/shared-vault`) and each project's `knowledge-base/` folder. They hold your notes, so read them before you delete them.
-5. The three manual Orca settings an older README asked for (agent status hooks, orchestration, board sync) can stay on or be switched off; the kit no longer needs them.
+5. The rule `Bash(mise *)` in `permissions.allow` of `~/.claude/settings.json`: the installer adds rules and never removes one.
+6. The Orca skills `orca-computer-use` and `orchestration`, which the installer no longer installs; they are Orca's own and do no harm.
+7. The three manual Orca settings an older README asked for (agent status hooks, orchestration, board sync) can stay on or be switched off; the kit no longer needs them.
 
 ## License
 

@@ -6,6 +6,8 @@ case "${1:-}" in
   --dry-run) dry_run=1 ;;
   *) echo "usage: wk worktree-cleanup [--dry-run]" >&2; exit 2 ;;
 esac
+# shellcheck source=../lib/worktree.sh
+. "$(dirname "$(readlink -f "$0")")/../lib/worktree.sh"
 if ! command -v orca >/dev/null || ! orca status --json >/dev/null 2>&1; then
   echo "worktree-cleanup: Orca is not running, so no worktree was checked; start Orca and run this again" >&2
   exit 1
@@ -14,13 +16,13 @@ fi
 here=$(git rev-parse --show-toplevel 2>/dev/null || true)
 [ -z "$here" ] || here=$(cd "$here" && pwd -P)
 now=$(date +%s)
-day=86400
+wait_days=14
 
 removed=0 kept=0 failed=0
 keep() { kept=$((kept + 1)); echo "kept     $1: $2"; }
 
 check() {
-  local id="$1" path="$2" branch="$3" base="$4" name="$5" changes head why out error
+  local id="$1" path="$2" branch="$3" base="$4" name="$5" primary="$6" changes precious head age answer why out error
   if [ ! -d "$path" ]; then keep "$name" "its folder $path is missing; remove the workspace in Orca"; return 0; fi
   if [ "$(cd "$path" && pwd -P)" = "$here" ]; then keep "$name" "this command runs inside it; run it from another folder"; return 0; fi
   if [ "$(git -C "$path" rev-parse --show-toplevel 2>/dev/null)" != "$(cd "$path" && pwd -P)" ] || ! changes=$(git -C "$path" status --porcelain 2>/dev/null); then
@@ -31,15 +33,35 @@ check() {
     keep "$name" "it has uncommitted or untracked files; commit or delete them in $path"
     return 0
   fi
+  if ! precious=$(ignored_only_here "$path" "$primary"); then
+    keep "$name" "git cannot list the ignored files in $path; open it and run \`git status --ignored\` to see why"
+    return 0
+  fi
+  if [ -n "$precious" ]; then
+    keep "$name" "it holds ignored files that exist nowhere else: $(paste -sd' ' - <<<"$precious"); move or delete them in $path"
+    return 0
+  fi
   if [ "$branch" = - ]; then keep "$name" "it is on no branch"; return 0; fi
-  head=$(git -C "$path" rev-parse HEAD)
+  if ! head=$(git -C "$path" rev-parse HEAD 2>/dev/null) || ! age=$(stat -f %m "$path/.git" 2>/dev/null); then
+    failed=1
+    keep "$name" "git cannot read its newest commit; open $path and run \`git log -1\` to see why"
+    return 0
+  fi
+  age=$(( (now - age) / 86400 ))
+  case "$base" in refs/remotes/*) ;; *) base=- ;; esac
   if [ "$base" != - ] && git -C "$path" merge-base --is-ancestor "$head" "$base" 2>/dev/null; then
-    if [ $((now - $(stat -f %m "$path/.git"))) -lt "$day" ]; then
-      keep "$name" "branch $branch holds no commit that is not in ${base#refs/remotes/}, and the worktree is less than a day old"
+    if [ "$age" -lt "$wait_days" ]; then
+      keep "$name" "branch $branch holds no commit that is not in ${base#refs/remotes/}; without a merged pull request it is removed $wait_days days after it was created, and it is $age days old"
       return 0
     fi
-    why="branch $branch holds no commit that is not in ${base#refs/remotes/}; the branch stays"
-  elif [ "$(cd "$path" && gh pr view "$branch" --json state,headRefOid --jq '.state + " " + .headRefOid' 2>/dev/null)" = "MERGED $head" ]; then
+    why="branch $branch holds no commit that is not in ${base#refs/remotes/}, and the worktree is $age days old; the branch stays"
+  elif ! answer=$(cd "$path" && gh pr view "$branch" --json state,headRefOid --jq '.state + " " + .headRefOid' 2>&1); then
+    case "$answer" in
+      *"no pull requests found"*) keep "$name" "branch $branch is not merged, and it has no pull request" ;;
+      *) failed=1; keep "$name" "GitHub could not be asked about branch $branch: $answer" ;;
+    esac
+    return 0
+  elif [ "$answer" = "MERGED $head" ]; then
     why="the pull request of branch $branch is merged; the branch stays"
   else
     keep "$name" "branch $branch is not merged, and GitHub shows no merged pull request for its newest commit"
@@ -69,7 +91,7 @@ while IFS=$'\t' read -r -u 4 repo_id repo_path repo_name; do
     continue
   fi
   while IFS=$'\t' read -r -u 3 id path branch base name; do
-    check "$id" "$path" "$branch" "$base" "$repo_name/$name"
+    check "$id" "$path" "$branch" "$base" "$repo_name/$name" "$repo_path"
   done 3< <(jq -r --arg repo "$repo_path" '.result.worktrees[] | select((.isMainWorktree | not) and .path != $repo)
     | [.id, .path, ((.branch // "") | sub("^refs/heads/"; "")), .baseRef, .displayName]
     | map(if . == null or . == "" then "-" else . end) | @tsv' <<<"$listing")

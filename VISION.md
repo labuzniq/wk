@@ -18,7 +18,7 @@ A change that adds a step the owner must type or remember is a step backwards.
 
 Every worktree is created through Orca.
 There is no fallback and no mode without Orca: when Orca is not running, creating a worktree fails on purpose.
-A worktree is removed without asking only when its branch is merged and it holds no uncommitted or untracked files; the branch stays.
+A worktree is removed without asking only when its pull request is merged and it holds no uncommitted, untracked or ignored files of its own; the branch stays. Two more cases: a worktree that never got a commit is removed 14 days after it was created, and a clean worktree Claude Code made for a subagent is removed when the subagent ends.
 The kit keeps no board, no card status and no link between a workspace and an issue: pstack tracks its own work.
 More wiring between Orca and pstack is added only after real use shows a need.
 

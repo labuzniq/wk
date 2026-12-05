@@ -57,7 +57,7 @@ On input a hook cannot read, it exits with code 1 and one line that says no rule
 | Read a repository or tool setting with a command before saying what it is (Git) | A hook does not see what the agent is about to claim. |
 | Check that a pull request is still open before pushing to its branch (Git) | A hook would need a network call to know the state of the pull request, and hooks make none. |
 | Run the review step of the pstack playbook before a pull request, and put its proof in the pull request (Git) | Which playbook the agent follows, and whether the proof shows that the change works, are not in a tool call. |
-| Merge a pull request only when the playbook merges or the owner asks (Git) | A hook does not know what the owner asked or which playbook runs. |
+| Merge a pull request only when the owner asks, or inside the pstack Autopilot full playbook when the owner named it (Git) | A hook does not know what the owner asked or which playbook runs. |
 
 ## Turn a check off
 

@@ -22,7 +22,7 @@
 - Load the `orca-cli` skill before any worktree operation.
 - When a pstack playbook or skill asks for a worktree: for a subagent, pass `isolation: "worktree"` on the Agent call; for your own work, run `orca worktree create`. Both make an Orca workspace.
 - Do not run the pstack Worktree cleanup playbook.
-- Never remove a worktree yourself unless I ask. The daily `Worktree cleanup` automation runs `wk worktree-cleanup`, which removes a worktree when its branch is merged and it holds no uncommitted or untracked files; the branch stays. The one exception: a worktree Claude Code made for a subagent is removed with its branch as soon as the subagent ends, when it holds no changes and no commits (`hooks/worktree-remove.sh`).
+- Never remove a worktree yourself unless I ask. The daily `Worktree cleanup` automation runs `wk worktree-cleanup`, which removes a worktree when its pull request is merged and it holds no uncommitted, untracked or ignored files of its own; the branch stays. A worktree with no commit of its own and no pull request is removed 14 days after it was created. The one exception: a worktree Claude Code made for a subagent is removed with its branch as soon as the subagent ends, when it holds no changes and no commits (`hooks/worktree-remove.sh`).
 
 ## Git
 - Default: a branch in an Orca worktree, then a pull request.
@@ -32,4 +32,4 @@
 - Read a repository or tool setting with a command before saying what it is.
 - Before pushing to a branch that has a PR, check that the PR is still open (`gh pr view <number> --json state`). After a merge, use a new PR, or main when I say so.
 - Review belongs to pstack: before a PR, run the review step of the playbook you follow, and put its proof in the PR.
-- Merge a PR only when the playbook you follow merges, or when I ask.
+- Merge a PR only when I ask, or inside the pstack Autopilot full playbook when I named it.

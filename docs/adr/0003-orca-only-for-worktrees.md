@@ -6,7 +6,7 @@ status: accepted
 
 The kit kept the Orca board true: a workspace per ticket, card status from commits and pull request state, card comments at every checkpoint, issue comments carried to the card. pstack has its own way to track work and never names a worktree command, so the board rules would be a second process beside it. The kit keeps the one place where the two must meet, worktree creation, and adds more only after real use shows a need.
 
-Three pieces stay: the hooks that send every Claude Code worktree request to Orca and remove a clean subagent worktree, the check that blocks a raw `git worktree add`, and the daily cleanup, which removes a worktree when its branch is merged and it holds no uncommitted or untracked files.
+Three pieces stay: the hooks that send every Claude Code worktree request to Orca and remove a clean subagent worktree, the check that blocks a raw `git worktree add`, and the daily cleanup, which removes a worktree when its pull request is merged and it holds no uncommitted, untracked or ignored files of its own. Without a card status nothing tells a new worktree from a merged one, so a worktree with no commit of its own and no merged pull request is removed only 14 days after it was created.
 
 ## Consequences
 
