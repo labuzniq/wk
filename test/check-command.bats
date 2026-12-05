@@ -35,7 +35,7 @@ allowed() {
 
 @test "git worktree add is blocked and the message names the Orca command" {
   blocked "git worktree add ../demo-fix -b fix" "$work"
-  [[ "$output" == *'orca worktree create --name <name> --issue <number>'* ]]
+  [[ "$output" == *'orca worktree create --name <name>'* ]]
 }
 
 @test "git worktree add is blocked behind cd, git options, an env value and a chain" {

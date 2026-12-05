@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Claude Code calls this instead of `git worktree add`. The last stdout line must be the worktree path.
 set -euo pipefail
 input=$(cat)
 name=$(jq -r '.name' <<<"$input")

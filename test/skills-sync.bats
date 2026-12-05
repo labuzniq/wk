@@ -161,7 +161,7 @@ installs() { wc -l < "$NPX_STUB/calls" | tr -d ' '; }
   [[ "$output" == *"alpha"*"differs from the text skills.lock recorded"* ]]
 }
 
-@test "every file of a skill counts, and the doctor's checksum agrees with the lock file" {
+@test "every file of a skill counts in the checksum of the lock file" {
   mkdir -p "$NPX_STUB/someone/skills#$c1/alpha/references/deep"
   echo "a" > "$NPX_STUB/someone/skills#$c1/alpha/references/a file.md"
   echo "b" > "$NPX_STUB/someone/skills#$c1/alpha/references/deep/b.md"
@@ -212,23 +212,4 @@ installs() { wc -l < "$NPX_STUB/calls" | tr -d ' '; }
   run "$kit/bin/wk" skills-sync
   [ "$status" -ne 0 ]
   [[ "$output" == *"'../alpha' is not a skill name"* ]]
-}
-
-@test "a patch that was never applied is a doctor gap" {
-  "$kit/bin/wk" skills-sync
-  adopted_project
-  "$kit/bin/wk" doctor > /dev/null
-  patch_alpha "line two" "line two, patched"
-  run "$kit/bin/wk" doctor
-  [[ "$output" == "patches: patches/skills/alpha.patch is not applied"* ]]
-}
-
-@test "after a sync the doctor sees no difference; after a hand edit it reports one" {
-  "$kit/bin/wk" skills-sync
-  adopted_project
-  "$kit/bin/wk" doctor > /dev/null
-  is "$("$kit/bin/wk" doctor)" ""
-  echo "edited by hand" >> "$alpha"
-  run "$kit/bin/wk" doctor
-  [[ "$output" == "skills: installed skills differ from skills.lock"* ]]
 }

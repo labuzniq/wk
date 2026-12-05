@@ -1,34 +1,29 @@
 #!/usr/bin/env bats
-# `install.sh` in a throwaway HOME: the config, the global instructions, the settings, the plugin and the weekly pin update in Orca.
-# Skill and agent syncs are stand-ins.
 
-# shellcheck disable=SC2154 # kit and the helpers come from helpers.bash
+# shellcheck disable=SC2154
 load helpers
 
-# The installer finds the kit by its own place, so the test runs a copy whose `wk` only logs its calls.
 setup() {
   setup_home
-  rm -r "$HOME/.claude" "$HOME/.config/workspace-kit"
+  rm -r "$HOME/.claude" "$HOME/.config/workspace-kit" "$HOME/kit"
   copy="$HOME/kit copy"
-  mkdir -p "$copy/bin" "$copy/docs"
-  cp -R "$kit/install.sh" "$kit/claude" "$kit/codex" "$kit/skills" "$kit/skills.txt" "$kit/plugins.txt" "$kit/templates" "$copy/"
-  cp "$kit/docs/orca-settings.md" "$copy/docs/"
+  mkdir -p "$copy/bin"
+  cp -R "$kit/install.sh" "$kit/claude" "$kit/skills.txt" "$kit/plugins.txt" "$copy/"
   printf '#!/usr/bin/env bash\necho "$*" >> "$HOME/wk-calls"\n' > "$copy/bin/wk"
   chmod +x "$copy/bin/wk"
   mine="$HOME/.claude/CLAUDE.md"
   import="@$HOME/kit\\ copy/claude/CLAUDE.md"
 }
 
-install() { run "$copy/install.sh" "$HOME/projects"; }
+install() { run "$copy/install.sh"; }
 
-# Everything the installer may write, with its content; links show where they point.
 snapshot() {
   find "$HOME/.claude" "$HOME/.config" "$HOME/.local/bin" -type f -exec shasum {} + | sort
   cat "$ORCA_STUB/repos.json" "$ORCA_STUB/automations.json"
   find "$HOME/.claude" "$HOME/.local/bin" -type l -exec ls -l {} + | awk '{print $(NF-2), $NF}' | sort
 }
 
-changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed|started) ' <<<"$output" || true; }
+changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|installed) ' <<<"$output" || true; }
 
 @test "a fresh install writes the person's own instructions file, which imports the shared one" {
   install
@@ -37,9 +32,11 @@ changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed
   is "$(head -1 "$mine")" "$import"
   is "$(grep -l '## Language' "$mine" "$copy/claude/CLAUDE.md")" ""
   [[ "$output" == *"wrote $mine"* ]]
-  is "$(jq -r '.hooks.Stop[0].hooks[0].command' "$HOME/.claude/settings.json")" "$copy/hooks/stop.sh"
-  grep -qx "kit = \"$copy\"" "$HOME/.config/workspace-kit/config.toml"
-  is "$(cat "$HOME/wk-calls")" $'skills-sync\nagents-sync'
+  is "$(jq -c '.hooks | keys' "$HOME/.claude/settings.json")" '["PreToolUse","WorktreeCreate","WorktreeRemove"]'
+  is "$(jq -r '.hooks.WorktreeCreate[0].hooks[0].command' "$HOME/.claude/settings.json")" "$copy/hooks/worktree-create.sh"
+  is "$(cat "$HOME/.config/workspace-kit/config.toml")" "kit = \"$copy\""
+  is "$(cat "$HOME/wk-calls")" "skills-sync"
+  is "$(readlink "$HOME/.local/bin/wk")" "$copy/bin/wk"
   [ ! -e "$HOME/.claude/backup" ]
 }
 
@@ -88,64 +85,6 @@ changes() { grep -E '^(wrote|moved|added|merged|linked|backed up|created|allowed
   is "$(cat "$HOME/dotfiles/claude.md")" "$import"$'\n\n- my own rule'
   [ ! -L "$(echo "$HOME"/.claude/backup/*/CLAUDE.md)" ]
   is "$(cat "$HOME"/.claude/backup/*/CLAUDE.md)" "- my own rule"
-}
-
-@test "the doctor reports an install of the old layout, and the installer fixes it" {
-  install
-  adopted_project
-  ln -sf "$copy/claude/CLAUDE.md" "$mine"
-  run "$kit/bin/wk" doctor
-  [[ "$output" == *"instructions: $mine does not import"* ]]
-  install
-  run "$kit/bin/wk" doctor
-  [[ "$output" != *instructions:* ]]
-}
-
-@test "the installer creates the weekly pin update automation in the kit's own workspace" {
-  install
-  [ "$status" -eq 0 ]
-  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json")" "Pin update"
-  [[ "$output" == *"created automation 'Pin update'"* ]]
-  created=$(grep "^automations create --name Pin update " "$ORCA_STUB/calls")
-  [[ "$created" == *"--trigger weekly --day 1 --time 08:00"* ]]
-  [[ "$created" == *'Run `wk pins-update`.'* ]]
-  [[ "$created" == *"--provider claude --extra-agent-args=--model haiku --workspace path:$copy --fresh-session --enabled"* ]]
-  is "$(jq -r '.[].path' "$ORCA_STUB/repos.json")" "$copy"
-}
-
-@test "a second install creates no second automation" {
-  install
-  install
-  [ "$status" -eq 0 ]
-  is "$(jq length "$ORCA_STUB/automations.json")" 1
-  is "$(jq length "$ORCA_STUB/repos.json")" 1
-  [[ "$output" != *"created automation"* ]]
-}
-
-@test "an automation that is already in Orca is kept and named" {
-  echo '[{"name": "Pin update"}]' > "$ORCA_STUB/automations.json"
-  install
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"kept automation 'Pin update'"* ]]
-  is "$(jq -r '[.[].name | select(. == "Pin update")] | length' "$ORCA_STUB/automations.json")" 1
-}
-
-@test "an automation the owner removed is not created again" {
-  install
-  echo '[]' > "$ORCA_STUB/automations.json"
-  install
-  [ "$status" -eq 0 ]
-  is "$(jq length "$ORCA_STUB/automations.json")" 0
-  [[ "$output" == *"kept automation 'Pin update' (created before; delete $HOME/.local/state/workspace-kit/pin-update-automation"* ]]
-}
-
-@test "when Orca does not answer, the install goes on and says the automation is not created" {
-  touch "$ORCA_STUB/down"
-  install
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Orca gave no list of automations, so 'Pin update' is not created; start Orca and run install.sh again"* ]]
-  [ -L "$HOME/.local/bin/wk" ]
-  [ ! -e "$HOME/.local/state/workspace-kit/pin-update-automation" ]
 }
 
 pin=$(cut -d' ' -f1 "$BATS_TEST_DIRNAME/../plugins.txt")
@@ -236,7 +175,9 @@ writes() { grep -v ' list --json$' "$CLAUDE_STUB/calls" || true; }
   jq --arg kit "$copy" '
     .hooks.SessionEnd = [{hooks: [{type: "command", command: "\($kit)/hooks/enqueue-session.sh"}]}]
     | .hooks.PreCompact = [{matcher: "manual|auto", hooks: [{type: "command", command: "\($kit)/hooks/enqueue-session.sh"}]}, {hooks: [{type: "command", command: "my-own-hook"}]}]
-    | .hooks.PreToolUse += [{matcher: "Write|Edit", hooks: [{type: "command", command: "\($kit)/hooks/check-wiki-write.sh"}]}]' \
+    | .hooks.PreToolUse += [{matcher: "Write|Edit", hooks: [{type: "command", command: "\($kit)/hooks/check-wiki-write.sh"}]}]
+    | .hooks.Stop = [{hooks: [{type: "command", command: "\($kit)/hooks/stop.sh"}]}]
+    | .hooks.SessionStart = [{matcher: "startup|resume", hooks: [{type: "command", command: "\($kit)/hooks/session-start.sh"}]}, {hooks: [{type: "command", command: "another-tool-hook"}]}]' \
     "$HOME/.claude/settings.json" > "$HOME/settings.new"
   mv "$HOME/settings.new" "$HOME/.claude/settings.json"
   install
@@ -245,7 +186,8 @@ writes() { grep -v ' list --json$' "$CLAUDE_STUB/calls" || true; }
   is "$(jq -c '.hooks | has("SessionEnd")' "$HOME/.claude/settings.json")" false
   is "$(jq -r '.hooks.PreCompact[].hooks[].command' "$HOME/.claude/settings.json")" "my-own-hook"
   is "$(jq -r '.hooks.PreToolUse[].hooks[].command' "$HOME/.claude/settings.json")" "$copy/hooks/check-command.sh"
-  is "$(jq -r '.hooks.Stop[0].hooks[0].command' "$HOME/.claude/settings.json")" "$copy/hooks/stop.sh"
+  is "$(jq -r '.hooks.SessionStart[].hooks[].command' "$HOME/.claude/settings.json")" "another-tool-hook"
+  is "$(jq -c '.hooks | has("Stop")' "$HOME/.claude/settings.json")" false
 }
 
 @test "a group that holds a retired kit hook and the person's own hook keeps the person's hook" {

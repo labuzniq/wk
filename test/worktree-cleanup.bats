@@ -269,26 +269,3 @@ not_removed() {
   [ "$status" -eq 2 ]
   [[ "$output" == *"usage: wk worktree-cleanup [--dry-run]"* ]]
 }
-
-@test "wk adopt creates the daily cleanup automation, with a precheck that starts a run only when there is something to remove" {
-  mkdir "$HOME/projects/new" && cd "$HOME/projects/new"
-  "$kit/libexec/wk-adopt" > /dev/null
-  call=$(grep "^automations create --name Worktree cleanup: new " "$ORCA_STUB/calls")
-  [[ "$call" == *"--trigger daily"* ]]
-  [[ "$call" == *"--precheck cd \"$HOME/projects/new\" && \"$HOME/kit/bin/wk\" worktree-cleanup --dry-run | grep -q \"^would remove\""* ]]
-  [[ "$call" == *"--workspace path:$HOME/projects/new"* ]]
-}
-
-@test "the doctor reports a project that has no cleanup automation, and wk adopt fixes it" {
-  mkdir "$HOME/projects/new" && cd "$HOME/projects/new"
-  "$kit/libexec/wk-adopt" > /dev/null
-  for marker in "$state/automations"/*; do : > "$marker"; done # the empty marker an older kit left
-  jq 'map(select(.name | startswith("Worktree cleanup") | not))' "$ORCA_STUB/automations.json" > "$ORCA_STUB/automations.json.new"
-  mv "$ORCA_STUB/automations.json.new" "$ORCA_STUB/automations.json"
-  run "$kit/bin/wk" doctor
-  [[ "$output" == *"cleanup_automation: no daily worktree cleanup automation for this project; run \`wk adopt\` in $HOME/projects/new"* ]]
-  "$kit/libexec/wk-adopt" > /dev/null
-  is "$(jq -r '.[].name' "$ORCA_STUB/automations.json" | grep -c "^Worktree cleanup: new$")" 1
-  run "$kit/bin/wk" doctor
-  [[ "$output" != *cleanup_automation* ]]
-}

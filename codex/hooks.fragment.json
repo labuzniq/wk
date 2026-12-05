@@ -1,6 +1,0 @@
-{
-  "hooks": {
-    "SessionStart": [{"matcher": "startup|resume", "hooks": [{"type": "command", "command": "__KIT__/hooks/session-start.sh"}]}],
-    "Stop": [{"hooks": [{"type": "command", "command": "__KIT__/hooks/stop.sh"}]}]
-  }
-}

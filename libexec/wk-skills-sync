@@ -45,7 +45,7 @@ def pins() -> list[tuple[str, str, list[str]]]:
 
 
 def checksum(names: list[str]) -> str:
-    """The value `skills_sha256` in lib/checksum.sh computes: shasum lines of every file, sorted."""
+    """One checksum over every file of the named skills: their shasum lines, sorted."""
     lines = [
         f"{patches.sha256(path.read_bytes())}  {name}/{path.relative_to(SKILLS_DIR / name).as_posix()}\n"
         for name in names
