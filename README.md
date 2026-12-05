@@ -1,53 +1,59 @@
 # wk: workspace kit
 
-One repeatable setup for every project, built around [Orca](https://orca.dev) and Claude Code. You open a project folder and say what you want; setup and the task board run by themselves.
+A small kit that joins [Orca](https://orca.dev), Claude Code and the [open-pstack](https://github.com/ericlitman/open-pstack) plugin. pstack runs the work; the kit makes sure every worktree comes from Orca and is removed when its branch is merged.
 
 ## What it does
 
-- **Project setup without commands.** On first open of a new folder, the agent runs `wk adopt`: toolchain (`mise.toml`), worktree setup (`orca.yaml`), tracker config and one Orca automation. An existing repo on GitHub gets the same capsule as a pull request (`wk adopt-pr`): merge it for yes, close it for no. Nothing lands on its default branch before you merge, and a closed pull request is never offered again.
-- **Orca owns worktrees and tasks.** Every worktree Claude Code creates becomes an Orca workspace card. Cards move to `in-progress`, `in-review` and `completed` from commits and pull request state, after every agent turn.
-- **Idea to shipped code.** The agent routes every build task into `pstack:poteto-mode` from [open-pstack](https://github.com/ericlitman/open-pstack), a Claude Code plugin the installer adds. For thinking it keeps a few of [Matt Pocock's skills](https://github.com/mattpocock/skills) and [grill-with-ui](https://github.com/jasonku09/grill-with-ui), an interview on a local browser page. Specs live in `docs/specs/`, plans in `docs/plans/`, decisions in `docs/adr/`.
-- **Review gate.** Before a pull request the agent first gathers proof that the change works (test output, a run of the app, a screenshot) and puts it in the pull request; then the review agents run. Eleven review and build-fix agents from [ECC](https://github.com/affaan-m/ECC), pinned to one commit, with skills preloaded.
+- **Every worktree is an Orca workspace.** When Claude Code asks for a worktree (for itself or for a subagent), a hook creates it through Orca. A raw `git worktree add` is blocked, with a message that names the right command.
+- **Old worktrees go away by themselves.** One daily Orca automation, "Worktree cleanup", removes a worktree when its branch is merged and it holds no uncommitted or untracked files. The branch stays.
+- **Idea to shipped code.** The shared instructions send every build task into `pstack:poteto-mode`. pstack owns review and merge. For thinking, the kit installs four of [Matt Pocock's skills](https://github.com/mattpocock/skills) (`domain-modeling`, `grilling`, `setup-matt-pocock-skills`, `wayfinder`), [`vision`](https://github.com/kunchenguid/vision) and [grill-with-ui](https://github.com/jasonku09/grill-with-ui), an interview on a local browser page.
+- **Three rule checks.** Before a Bash call, a hook blocks `git worktree add`, a force-push to main and a commit message that is not a conventional commit. See [`docs/rules.md`](docs/rules.md).
+
+The reasons are in [`docs/adr/`](docs/adr/).
 
 ## Requirements
 
-macOS, [Orca](https://orca.dev) with its CLI registered, Claude Code, and on `PATH`: `git`, `jq`, `gh`, `uv`, `npx`, `mise`, `bun` (`brew install oven-sh/bun/bun`; pstack runs its pull request watcher with it).
+macOS, [Orca](https://orca.dev) running with its CLI (Command Line Interface) registered, Claude Code, and on `PATH`: `git`, `jq`, `gh`, `uv`, `npx`, `bun` (`brew install oven-sh/bun/bun`; pstack runs its pull request watcher with it).
 
 ## Install
 
-```bash
-git clone https://github.com/labuzniq/wk ~/.workspace-kit
-```
+1. Clone the kit:
 
-```bash
-~/.workspace-kit/install.sh ~/code
-```
+   ```bash
+   git clone https://github.com/labuzniq/wk ~/.workspace-kit
+   ```
 
-The argument is the folder your projects live in. The installer can be run again at any time; a second run changes nothing.
+2. Start Orca.
+3. Run the installer:
 
-**It changes your Claude Code setup.** It adds one line to `~/.claude/CLAUDE.md` that imports the shared instructions in [`claude/CLAUDE.md`](claude/CLAUDE.md), merges hooks and permission rules into `~/.claude/settings.json`, installs the skills in [`skills.txt`](skills.txt) at their pinned commits and the agents in [`agents/agents.toml`](agents/agents.toml), adds the plugin marketplace in [`plugins.txt`](plugins.txt) at its pinned commit and installs the plugin `pstack@open-pstack` for your user, and creates the Orca automation "Pin update" (see "Good to know"). Both files are backed up to `~/.claude/backup/<timestamp>/` before they change.
+   ```bash
+   ~/.workspace-kit/install.sh
+   ```
 
-`~/.claude/CLAUDE.md` stays yours: the installer keeps your text and never replaces the file, so your own rules (language, tone, habits) go there, below the import line. The shared rules (Orca, Git, the review gate) stay in the kit and reach everyone with `git pull`. An install from before this split (a link to `claude/CLAUDE.md`) moves to the new layout on the next installer run. Run the installer right after the `git pull` that brings the split: until then the lines that became personal (the Language section) are not loaded, and `wk doctor` reports an `instructions` gap.
+4. In Claude Code, run `/pstack:setup-pstack` once to choose the models. Without `codex` or `agy` on `PATH`, choose Claude models only.
 
-**Codex too, when it is installed.** With `codex` on `PATH`, the installer also copies the shared instructions into `~/.codex/AGENTS.md` (between two marker lines; your text below them is kept), links the kit's skills into `~/.agents/skills`, where Codex finds the other skills, and merges the session hooks into `~/.codex/hooks.json`. Open `/hooks` in Codex once and trust them: Codex skips a new hook until you do. Codex has no worktree hooks, the kit's command checks do not run in Codex, and the copy of the instructions is refreshed only when you run the installer again (`wk doctor` says when it is old); see `docs/verified.md`.
+The installer can be run again at any time; a second run changes nothing.
 
-Then do the three manual Orca settings in [`docs/orca-settings.md`](docs/orca-settings.md).
+**It changes your Claude Code setup.** In this order, it:
+
+1. Writes `~/.config/workspace-kit/config.toml` with the kit's folder.
+2. Adds one line to `~/.claude/CLAUDE.md` that imports the shared instructions in [`claude/CLAUDE.md`](claude/CLAUDE.md).
+3. Merges three hooks and three permission rules into `~/.claude/settings.json`, and removes the hooks of an older kit.
+4. Installs the skills in [`skills.txt`](skills.txt) at their pinned commits, and Orca's own skills, and links them into `~/.claude/skills`.
+5. Adds the plugin marketplace in [`plugins.txt`](plugins.txt) at its pinned commit and installs the plugin `pstack@open-pstack` for your user.
+6. Links `wk` into `~/.local/bin`.
+7. Adds the kit's folder to Orca as a repo and creates the Orca automation "Worktree cleanup".
+
+Both files in `~/.claude` are backed up to `~/.claude/backup/<timestamp>/` before they change.
+
+`~/.claude/CLAUDE.md` stays yours: the installer keeps your text and never replaces the file, so your own rules (language, tone, habits) go there, below the import line. The shared rules stay in the kit and reach everyone with `git pull`.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `wk new <name>` | Create a project under the projects folder, with the capsule |
-| `wk adopt` | Add the capsule to the repo or folder you are in; keeps existing files |
-| `wk adopt-pr` | Offer the capsule to an existing repo as a pull request, on a branch in an Orca worktree |
-| `wk doctor` | Print one line per missing piece of the capsule |
-| `wk board-sync [--repo]` | Move Orca cards forward from git, pull request and issue state; bring new issue comments to the card |
-| `wk worktree-cleanup [--dry-run]` | Remove this project's worktrees whose branch is merged and whose card has been completed for 14 days; print each worktree and why it was removed or kept |
-| `wk self-merge` | In a project that opted in: merge this branch's pull request when checks, proof and review hold |
-| `wk self-merge record` | Store the proof and review result in the pull request body, for `wk self-merge` to read |
-| `wk agents-sync` | Install the pinned ECC agents, with their recorded patches |
+| `wk worktree-cleanup [--dry-run]` | For every repo Orca knows: remove the worktrees whose branch is merged and that hold no uncommitted or untracked files; print each worktree and why it was removed or kept |
 | `wk skills-sync` | Install the pinned third-party skills, with their recorded patches |
-| `wk pins-update [--dry-run]` | Offer newer upstream versions of the pinned skills and agents as a pull request |
 
 ## Checking the kit
 
@@ -55,73 +61,50 @@ Then do the three manual Orca settings in [`docs/orca-settings.md`](docs/orca-se
 test/run
 ```
 
-One command runs shell lint (`shellcheck`), Python lint (`ruff`) and the tests (`bats`). On top of the kit's own requirements it needs `shellcheck` and `bats` (`brew install shellcheck bats-core`). The tests run in a throwaway home folder with stand-ins for `orca` and `gh`, so they touch neither your Orca board nor GitHub. CI (Continuous Integration) runs the same command on every pull request.
+One command runs shell lint (`shellcheck`), Python lint (`ruff`) and the tests (`bats`). On top of the kit's own requirements it needs `shellcheck` and `bats` (`brew install shellcheck bats-core`). The tests run in a throwaway home folder with stand-ins for `orca`, `gh`, `npx`, `claude` and `bun`, so they touch neither your Orca nor GitHub. CI (Continuous Integration) runs the same command on every pull request.
 
 ## Layout
 
 ```
-install.sh       links everything into place
-claude/          global CLAUDE.md, settings fragment, merge rules
-hooks/           session-start, stop, worktree create and remove, rule checks before Bash calls
+install.sh       puts everything into place
+claude/          shared CLAUDE.md, settings fragment, merge rules
+hooks/           worktree create and remove, rule checks before Bash calls
 bin/wk           the CLI; commands live in libexec/
-agents/          which ECC agents, the pinned commit, the lock file
 skills.txt       which third-party skills and their pinned commits; skills.lock is the lock file
 plugins.txt      which Claude Code plugin and its pinned commit
-patches/         recorded patches for third-party skills and agents
-skills/          project-setup
-templates/       project capsule, starter checks, Orca workspace rules for the tracker doc
-test/            `test/run`, the tests, and stand-ins for orca and gh
-docs/            verified facts, the manual Orca checklist, and which rule is a check (rules.md)
+patches/         recorded patches for third-party skills
+test/            `test/run`, the tests, and the stand-ins
+docs/            decision records (adr/), verified facts, and which rule is a check (rules.md)
 ```
-
-## What a project gets
-
-```
-.workspace-kit.toml   manifest: slug, stack, self-merge flag, skipped checks
-mise.toml             tools and tasks: setup, test, lint
-checks/               starter checks for the stack, run by the lint task; the project's own checks go beside them
-orca.yaml             setup script Orca runs in each new worktree
-.worktreeinclude      local files Orca copies into new worktrees
-docs/agents/          where tickets, triage labels and domain docs live
-docs/specs/           specs, one section per ticket
-```
-
-## Sharing a project
-
-Everything the capsule commits works for everyone who clones the repo. What is true for one person only stays on their Mac: the Orca repo id in `~/.local/state/workspace-kit/repos/` and the worktree cleanup automation in their own Orca. A second person installs the kit, clones the repo and opens it: the first session reports the `orca_repo` and `automations` gaps, and the agent fixes both with `wk adopt`, which changes no committed file.
-
-## Self-merge (off by default)
-
-A project opts in with `self_merge = true` in `.workspace-kit.toml`, merged into its default branch. From then on the agent runs two commands after the review gate:
-
-1. `wk self-merge record --proof attached --findings low --agents code-review,security-reviewer` adds one line to the pull request body: `wk-gate: head=<commit> proof=… findings=… agents=…`. The line holds for that one commit; a new push needs a new review and a new record.
-2. `wk self-merge` merges the pull request (squash) when all of this holds, and completes the card:
-   - **Checks:** at least one check ran and passed on the head commit; none failed, none is still running.
-   - **Proof:** the record says `proof=attached`, and the body has text under `## Evidence`.
-   - **Review:** the record is for the head commit, and its highest open finding is `none` or `low`.
-
-It prints one line: `self-merged pull request #12 (<url>) as 1a2b3c4; to revert: gh pr revert 12`. When a condition fails, it names each one, merges nothing and leaves the card in review. Without the flag it says so and the pull request waits for you, as before.
-
-A pull request never switches this on for itself: the flag is read from GitHub's copy of the default branch. These pull requests always wait for you: one that changes a file that decides what the agent or the checks do (`.workspace-kit.toml`, `orca.yaml`, `mise.toml`, `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, anything under `.github/`, `.claude/` or `hooks/`; the full list is at the top of `libexec/wk-self-merge`); one from a fork, opened by another account, into a branch other than the default one, or a draft. Branch protection still applies: the command never uses `--admin`.
 
 ## Good to know
 
-- Starter checks: `wk adopt` writes a small lint set per stack into `checks/starter/` (ruff for Python, Biome for TypeScript, SwiftLint for Swift) and adds one command per stack to the lint task. It catches the first mistakes a coding agent makes: swallowed errors, `any` and `@ts-ignore`, debug prints, force unwraps, skipped tests, switched-off checks. When a check fails, the lint task prints what the real problem is and how to fix it. The project's own linter config is not touched. In a `mise.toml` that was already there, `wk adopt` prints the command and `wk doctor` reports `starter_checks` until the lint task runs it.
 - If Orca is not running, Claude Code cannot create worktrees: the kit routes them through Orca on purpose and has no fallback.
-- A worktree is removed without asking only by the daily `Worktree cleanup: <project>` automation: its branch must be merged, its card completed for 14 days, and it must hold no uncommitted or untracked files. The branch stays. The 14 days count from the first run that saw the card completed, so a run with `--dry-run` also notes that time. One exception: a worktree Claude Code made for a subagent is removed with its branch when the subagent ends and left nothing in it.
-- Each automation names its model, the cheapest that does the job: worktree cleanup and pin update (one command each) run on Haiku. Automations made by an older kit keep the host default; set one with `orca automations edit <id> --extra-agent-args="--model haiku"`.
-- The kit used to keep a wiki for the agent: a vault per project and one shared vault. The decision to remove it is in [`docs/adr/0002-code-is-the-documentation.md`](docs/adr/0002-code-is-the-documentation.md). The installer removes its old hooks from `~/.claude/settings.json` and deletes nothing else. An older install leaves these on a Mac, to remove by hand:
-  1. The Orca automations `Wiki ingest: <slug>`, `Wiki lint: <slug>` and `Wiki lint: shared`: find them with `orca automations list`, remove each with `orca automations remove <id>`.
-  2. The links `~/.claude/skills/wiki-ingest` and `~/.claude/skills/wiki-lint`, which now point at nothing.
-  3. The folder `~/.local/state/workspace-kit/sessions` and the file `~/.local/state/workspace-kit/shared-vault-ready`.
-  4. The line `shared_vault = ...` in `~/.config/workspace-kit/config.toml`, and the line `vault = ...` in each project's `.workspace-kit.toml`.
-  5. The vault paths in `permissions.additionalDirectories` of `~/.claude/settings.json` and of each project's `.claude/settings.local.json`. Until you remove them, every session can still read and write those folders.
-  6. In Codex, the `SessionEnd` and `PreCompact` entries in `~/.codex/hooks.json`: the installer does not clean that file, and the entries fail at the end of every Codex session.
-  7. The shared vault itself (by default `~/.local/share/workspace-kit/shared-vault`) and each project's `knowledge-base/` folder. They hold your notes, so read them before you delete them.
-- pstack is a Claude Code plugin, so it is pinned in its own file: [`plugins.txt`](plugins.txt) holds `owner/repo#<commit> <plugin>`, and the installer adds the marketplace at that commit. Nothing moves this pin by itself. Run `/pstack:setup-pstack` once after the first install to choose the models; without `codex` or `agy` on `PATH`, choose Claude models only.
-- Third-party skills and agents are installed from their own repos, each pinned to one commit: skills in `skills.txt` (`owner/repo#<commit>`), agents in `agents/agents.toml`. This repo holds none of their text.
-- When a skill or an agent does not fit this setup, it carries a recorded patch: `patches/skills/<name>.patch` or `patches/agents/<name>.patch`, a unified diff with `a/` and `b/` path prefixes (for a skill, paths inside its folder; for an agent, `<name>.md`). `wk skills-sync` and `wk agents-sync` apply it after install. `skills.lock` and `agents/agents.lock` record the checksum before and after, and `wk doctor` reports an install that differs. A patch that no longer applies stops the sync and names the skill or agent. A skill you edited by hand is moved to `~/.claude/backup/` before the pinned one replaces it.
-- Pins move by a weekly Orca automation, "Pin update", which the installer creates once (Monday 08:00). It runs `wk pins-update`: when an upstream repo has a newer commit, the run opens a pull request with the new pins and lock files, and the pull request shows what changed upstream. The run merges it itself when three conditions hold, all checked by code: `wk skills-sync` and `wk agents-sync` succeed (so every patch still applies), `wk doctor` reports no gap for the new install, and the upstream text of the pinned skills and agents changed by fewer than 50 lines (added plus removed). A change that lines cannot measure also waits: a binary file, a symbolic link, a file mode change, or a changed line over 1,000 characters. Otherwise the pull request waits for you, and no second one is opened while it waits. A closed pull request is a "no" for those versions with those patches; a changed patch makes a new offer. The run works in a throwaway clone and throwaway home folders, so nothing on your Mac changes until you `git pull` the kit; after that `wk doctor` reports the older install and the two sync commands bring in the new versions. `wk pins-update --dry-run` prints the pull request text and pushes nothing. To undo a merge: `gh pr revert <url>`. To stop the runs: `orca automations remove <id>`; the installer does not create the automation again until you delete `~/.local/state/workspace-kit/pin-update-automation`.
+- `wk worktree-cleanup` works from any folder. It never removes the worktree it runs in, and never a repo's main checkout. A branch counts as merged when it holds no commit that is not in its base branch, or when GitHub shows a merged pull request for its newest commit. A worktree with no commit of its own is kept for its first day, so that a new worktree is not taken for a merged one. Try it with `wk worktree-cleanup --dry-run`.
+- One exception to the daily run: a worktree Claude Code made for a subagent is removed with its branch when the subagent ends and left nothing in it.
+- The automation runs on Haiku, the cheapest model that does the job. To stop the runs: `orca automations remove <id>`; the installer does not create the automation again until you delete `~/.local/state/workspace-kit/worktree-cleanup-automation`.
+- Each skill is pinned to one commit in `skills.txt` (`owner/repo#<commit>`), and the plugin in `plugins.txt`. This repo holds none of their text. Nothing moves a pin by itself: change the commit, run `wk skills-sync` (it writes `skills.lock`), or run the installer for the plugin.
+- When a skill does not fit this setup, it carries a recorded patch: `patches/skills/<name>.patch`, a unified diff with `a/` and `b/` path prefixes and paths inside the skill's folder. `wk skills-sync` applies it after install, and `skills.lock` records the checksum before and after. A patch that no longer applies stops the sync and names the skill. A skill you edited by hand is moved to `~/.claude/backup/` before the pinned one replaces it.
+
+## Cleanup after an older install
+
+The kit used to do much more: a wiki for the agent, a task board, a review gate, a project template and a Codex setup. The decisions to remove them are in [`docs/adr/`](docs/adr/). The installer removes the old hooks from `~/.claude/settings.json` and deletes nothing else. An older install leaves the things below on a Mac. Remove them by hand, in this order.
+
+Must do, because these still run or still give access:
+
+1. The old Orca automations: `Pin update`, every `Worktree cleanup: <project>`, every `Wiki ingest: <slug>`, every `Wiki lint: <slug>` and `Wiki lint: shared`. List them with `orca automations list`, remove each with `orca automations remove <id>`. Keep the one named exactly `Worktree cleanup`.
+2. The vault paths in `permissions.additionalDirectories` of `~/.claude/settings.json` and of each project's `.claude/settings.local.json`. Until you remove them, every session can still read and write those folders.
+3. In Codex, if you used it: the kit's block between the two marker lines in `~/.codex/AGENTS.md`, and the kit's entries in `~/.codex/hooks.json`. They point at files that are gone and fail in every Codex session.
+4. The pinned agents in `~/.claude/agents/`: `build-error-resolver`, `code-reviewer`, `code-simplifier`, `performance-optimizer`, `pr-test-analyzer`, `python-reviewer`, `security-reviewer`, `silent-failure-hunter`, `swift-build-resolver`, `swift-reviewer`, `typescript-reviewer`. Delete the files you no longer want; pstack has its own reviewers.
+5. The skills the kit no longer installs. For each name, delete the link `~/.claude/skills/<name>` and the folder `~/.agents/skills/<name>`: `ask-matt`, `code-review`, `codebase-design`, `diagnosing-bugs`, `grill-me`, `grill-with-docs`, `handoff`, `implement`, `implement-spec`, `improve-codebase-architecture`, `pr`, `project-setup`, `prototype`, `research`, `retro`, `tdd`, `teach`, `to-questionnaire`, `to-spec`, `to-tickets`, `triage`, `wait-what`, `wizard`, `writing-for-agents`, `wiki-ingest`, `wiki-lint`.
+
+Can wait, because nothing reads these any more:
+
+1. Every folder and file under `~/.local/state/workspace-kit/` except `worktree-cleanup-automation`.
+2. The lines `projects_root = ...` and `shared_vault = ...` in `~/.config/workspace-kit/config.toml`.
+3. In each project, the files of the old project template that you do not use yourself: `.workspace-kit.toml`, `orca.yaml`, `.worktreeinclude`, `checks/starter/` and `checks/README.md`, `docs/agents/`, and the "Agent skills" block in the project's `CLAUDE.md`. `mise.toml` was written by the kit too, but it is a normal mise file; keep it if you use mise.
+4. The shared vault (by default `~/.local/share/workspace-kit/shared-vault`) and each project's `knowledge-base/` folder. They hold your notes, so read them before you delete them.
+5. The three manual Orca settings an older README asked for (agent status hooks, orchestration, board sync) can stay on or be switched off; the kit no longer needs them.
 
 ## License
 

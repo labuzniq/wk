@@ -354,3 +354,16 @@ Codex is not installed on this Mac, so nothing below about Codex itself is **con
 ## Vault system removed (2026-12-05)
 
 The facts above about vaults, `wiki-ingest`, `wiki-lint`, session capture, transcripts and corrections describe parts the kit no longer ships. They stay as the record of what was tested. The decision is in `docs/adr/0002-code-is-the-documentation.md`.
+
+## Kit reduced to worktrees (2026-12-05)
+
+The kit now ships only this: the installer, three hooks (the command check before a Bash call, worktree create, worktree remove), `wk skills-sync`, `wk worktree-cleanup` and one Orca automation. The decisions are in `docs/adr/0001-pstack-is-the-only-router.md` and `docs/adr/0003-orca-only-for-worktrees.md`.
+
+The sections above about the capsule (`wk adopt`, `wk adopt-pr`, `wk new`, `wk doctor`, `project-setup`), board sync and card status, the link between a workspace and its issue, the review gate and `wk self-merge`, the pinned agents and `wk agents-sync`, `wk pins-update`, starter checks and Codex describe parts the kit no longer ships. They stay as the record of what was tested. The facts about Orca's own commands and about Claude Code's hooks still hold.
+
+New facts for the smaller kit:
+
+- confirmed on this machine: `orca repo list --json` prints `.result.repos[]` with `id`, `path` and `kind` (`git` for a git repo). `orca worktree list --repo id:<id> --limit 1000 --json` prints `.result.worktrees[]` with `id`, `path`, `branch`, `baseRef`, `isMainWorktree` and `displayName`, and `.result.truncated`.
+- confirmed by test only (`test/worktree-cleanup.bats`, with a stand-in for `orca` and `gh`): `wk worktree-cleanup` checks the worktrees of every git repo Orca knows, from any folder. No run against the real Orca was made for this change.
+- by design, not a fact about Orca: without a card status, a new worktree with no commit of its own looks the same as a merged one. The cleanup keeps such a worktree until its `.git` file is one day old. A worktree whose pull request is merged for its newest commit is removed without that wait.
+- open: that the three manual Orca settings of the removed `docs/orca-settings.md` (agent status hooks, orchestration, board sync) are not needed for worktree creation alone. Read from what each setting does; not tested with the settings switched off.
