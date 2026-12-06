@@ -6,7 +6,7 @@ status: accepted
 
 The kit used Matt Pocock's `ask-matt` map to route every task, and open-pstack injects its own rule at session start that routes every non-trivial task into `pstack:poteto-mode`. Two routers give two answers to one task, so `pstack:poteto-mode` is the only entry for building, changing, fixing and exploring code, and pstack also owns review and merge.
 
-Four of Matt Pocock's skills stay, because pstack has no interview with the owner, writes no ADR (Architecture Decision Record) and has no map of decisions that spans sessions: `domain-modeling`, `wayfinder`, `grilling` and `setup-matt-pocock-skills`. `grill-with-ui` shows the interview in the browser.
+Seven of Matt Pocock's skills stay, because pstack has no interview with the owner, writes no ADR (Architecture Decision Record) and has no map of decisions that spans sessions: `domain-modeling`, `wayfinder`, `grilling`, `setup-matt-pocock-skills`, `research`, `prototype` and `to-tickets`. The last three complete the planning path: `wayfinder`'s research and prototype tickets call `research` and `prototype`, and pstack writes a plan to a file but creates no tracker issues, so `to-tickets` does. `grill-with-ui` shows the interview in the browser.
 
 ## Considered options
 

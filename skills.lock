@@ -1,5 +1,5 @@
 {
-  "installed_sha256": "4709399a20262af597b07c66dae57d8dd712b188cc9c3d36bd1381682aa90f33",
+  "installed_sha256": "2a1d9b7e25243dde58b0f9f1043ef82643dfc4e71501c2a613da78b9f14ed08a",
   "skills": {
     "vision": {
       "source": "kunchenguid/vision",
@@ -19,11 +19,29 @@
       "upstream_sha256": "2365aea4578dbb2d9b3c5668d5456cb59bb9dce7fd4f049ecd5773be516915ca",
       "installed_sha256": "2365aea4578dbb2d9b3c5668d5456cb59bb9dce7fd4f049ecd5773be516915ca"
     },
+    "prototype": {
+      "source": "mattpocock/skills",
+      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
+      "upstream_sha256": "be3cf55f8db012db15191915d105238afd9773564066759f440f0a35a4a0762e",
+      "installed_sha256": "be3cf55f8db012db15191915d105238afd9773564066759f440f0a35a4a0762e"
+    },
+    "research": {
+      "source": "mattpocock/skills",
+      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
+      "upstream_sha256": "edef94a6b87a13a9abe8a125819e33155d196b365f213c833de493ec24c4857f",
+      "installed_sha256": "edef94a6b87a13a9abe8a125819e33155d196b365f213c833de493ec24c4857f"
+    },
     "setup-matt-pocock-skills": {
       "source": "mattpocock/skills",
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "upstream_sha256": "784965c7b20535c46b3862e32997226d3030a0cc7c310f974f2156853145ec08",
       "installed_sha256": "784965c7b20535c46b3862e32997226d3030a0cc7c310f974f2156853145ec08"
+    },
+    "to-tickets": {
+      "source": "mattpocock/skills",
+      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
+      "upstream_sha256": "66008eb0b4a8dbfd07ccf747b937a102f0d0cb93cf9755e08dc952bd1f737251",
+      "installed_sha256": "66008eb0b4a8dbfd07ccf747b937a102f0d0cb93cf9755e08dc952bd1f737251"
     },
     "wayfinder": {
       "source": "mattpocock/skills",
