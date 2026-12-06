@@ -1,3 +1,3 @@
 kunchenguid/vision#acf4d656188e55ce9633774e4d0c848e9ae49a02 vision
-mattpocock/skills#abeeaf95660ba9e8b7c753eb38f441ca707a8823 domain-modeling grilling setup-matt-pocock-skills wayfinder
+mattpocock/skills#abeeaf95660ba9e8b7c753eb38f441ca707a8823 domain-modeling grilling prototype research setup-matt-pocock-skills to-tickets wayfinder
 jasonku09/grill-with-ui#fc0de407ff3ca5c981304afba0ecf059ed5ce6cd grill-with-ui

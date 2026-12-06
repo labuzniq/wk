@@ -5,6 +5,7 @@
 - `pstack:poteto-mode` is the entry for every task that builds, changes, fixes or explores code. Run it and follow the playbook it picks.
 - When an idea is not clear enough to build, run `grill-with-ui`, with `domain-modeling` beside it for `GLOSSARY.md` and ADRs (Architecture Decision Records). Pass `--doc docs/specs/<topic>.md` when you create the session.
 - When an effort is too big for one session, run `wayfinder`: it is a user-invoked skill, so read `~/.claude/skills/wayfinder/SKILL.md` and follow it yourself. When its map is clear, write the plan with the pstack Multi-phase plan playbook.
+- When the plan's work should live as tracker issues, run `to-tickets`: it is a user-invoked skill, so read `~/.claude/skills/to-tickets/SKILL.md` and follow it yourself.
 - For a run without me, use the pstack Autopilot stack playbook: it stops at verified pull requests. Use Autopilot full, which merges, only when I name it.
 - Say in one line which skill or playbook you are running. Ask me only what it asks; my answers are the decisions.
 
