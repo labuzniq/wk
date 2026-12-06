@@ -1,109 +1,15 @@
 #!/usr/bin/env bash
-# Stand-in for gh in tests. Logs each call to $GH_STUB/calls and answers from the files in $GH_STUB. Pull request 7 lives in $GH_STUB/pr.json and the issue in $GH_STUB/issue.json; no such file means no pull request or issue.
-# `gh pr create` opens it, or fails when $GH_STUB/fail-create exists. `gh pr edit --body` also saves the new body to $GH_STUB/pr-body. The repo owner and the signed-in user are "someone",
-# unless $GH_STUB/owner or $GH_STUB/me say otherwise. A file $GH_STUB/down makes every call fail, like a lost network.
-# The pull requests of `wk pins-update` (`pr list --state all`, `pr create --base`, `pr merge`) live in $GH_STUB/prs.json;
-# a file $GH_STUB/merge-refused makes the merge fail. `pr merge` saves the head commit it was asked for in $GH_STUB/merged-head.
 set -euo pipefail
 printf '%s\n' "$*" >> "$GH_STUB/calls"
 [ ! -f "$GH_STUB/down" ] || { echo "gh stand-in: error connecting to api.github.com" >&2; exit 1; }
-url=https://github.com/someone/legacy/pull/7
-
-unknown() { echo "gh stand-in: no answer for '$*'; add it to test/stubs/gh" >&2; exit 64; }
-pr_update() {
-  jq "$@" "$GH_STUB/pr.json" > "$GH_STUB/pr.json.new"
-  mv "$GH_STUB/pr.json.new" "$GH_STUB/pr.json"
-}
-
-case "$1 ${2:-} ${3:-}" in
-  "pr list --state")
-    [ "${*:3}" = "--state all --limit 1000 --json url,state,headRefName" ] || { echo "gh stand-in: unexpected call '$*'; teach test/stubs/gh the new form" >&2; exit 64; }
-    cat "$GH_STUB/prs.json"
-    exit
-    ;;
-  "pr create --base")
-    [ "$3 $5 $7 $9 $#" = "--base --head --title --body-file 10" ] || { echo "gh stand-in: unexpected call '$*'; teach test/stubs/gh the new form" >&2; exit 64; }
-    [ ! -f "$GH_STUB/fail-create" ] || { echo "gh stand-in: pull request creation failed" >&2; exit 1; }
-    cp "${10}" "$GH_STUB/pr-body.md"
-    url="https://github.com/test/kit/pull/$(($(jq length "$GH_STUB/prs.json") + 1))"
-    jq -c --arg url "$url" --arg head "$6" '. + [{url: $url, state: "OPEN", headRefName: $head}]' "$GH_STUB/prs.json" > "$GH_STUB/prs.json.new"
-    mv "$GH_STUB/prs.json.new" "$GH_STUB/prs.json"
-    echo "$url"
-    exit
-    ;;
-esac
 
 case "$1 ${2:-}" in
   "pr view")
-    all="$*"
-    shift 2
-    [ "${1:-}" = --json ] || shift
-    [ "${1:-}" = --json ] || { echo "gh stand-in: unexpected call '$all'; teach test/stubs/gh the new form" >&2; exit 64; }
-    [ -f "$GH_STUB/pr.json" ] || { echo "no pull requests found for this branch" >&2; exit 1; }
-    if [ "${3:-}" = --jq ]; then jq -r "$4" "$GH_STUB/pr.json"; else jq -c . "$GH_STUB/pr.json"; fi
+    [ "${4:-} ${6:-}" = "--json --jq" ] && [ $# -eq 7 ] || { echo "gh stand-in: unexpected call '$*'; teach test/stubs/gh the new form" >&2; exit 64; }
+    pr="$GH_STUB/pr-$(basename "$PWD").json"
+    [ -f "$pr" ] || pr="$GH_STUB/pr.json"
+    [ -f "$pr" ] || { echo "no pull requests found for this branch" >&2; exit 1; }
+    jq -r "$7" "$pr"
     ;;
-  "pr list")
-    [ "${3:-} ${5:-} ${6:-} ${7:-} ${8:-} ${9:-}" = "--head --state open --json url --jq" ] || { echo "gh stand-in: unexpected call '$*'" >&2; exit 64; }
-    if [ "$(jq -r .state "$GH_STUB/pr.json" 2>/dev/null)" = OPEN ]; then echo "$url"; fi
-    ;;
-  "pr create")
-    [ ! -f "$GH_STUB/fail-create" ] || { echo "gh stand-in: pull request creation failed" >&2; exit 1; }
-    echo '{"state": "OPEN", "reviewDecision": ""}' > "$GH_STUB/pr.json"
-    echo "$url"
-    ;;
-  "pr edit")
-    [ $# -eq 5 ] || unknown "$@"
-    case "$4" in
-      --body-file) pr_update --rawfile body "$5" '.body = $body' ;;
-      --body)
-        printf '%s\n' "$5" > "$GH_STUB/pr-body"
-        pr_update --arg body "$5" '.body = $body'
-        ;;
-      *) unknown "$@" ;;
-    esac
-    ;;
-  "issue view")
-    [ $# -eq 5 ] && [ "$4 $5" = "--json state,comments" ] || unknown "$@"
-    cat "$GH_STUB/issue.json"
-    ;;
-  "pr merge")
-    if [ $# -eq 7 ]; then
-      # The form of `wk pins-update`: pr merge <url> --squash --delete-branch --match-head-commit <sha>.
-      [ "${*:4:3}" = "--squash --delete-branch --match-head-commit" ] || unknown "$@"
-      [ ! -f "$GH_STUB/merge-refused" ] || { echo "the base branch policy prohibits the merge" >&2; exit 1; }
-      echo "$7" > "$GH_STUB/merged-head"
-      jq -c --arg url "$3" 'map(if .url == $url then .state = "MERGED" else . end)' "$GH_STUB/prs.json" > "$GH_STUB/prs.json.new"
-      mv "$GH_STUB/prs.json.new" "$GH_STUB/prs.json"
-      exit
-    fi
-    [ "${4:-} ${5:-}" = "--squash --match-head-commit" ] && [ $# -eq 6 ] || unknown "$@"
-    if [ -f "$GH_STUB/merge-error" ]; then cat "$GH_STUB/merge-error" >&2; exit 1; fi
-    [ "$6" = "$(jq -r .headRefOid "$GH_STUB/pr.json")" ] || { echo "head commit does not match" >&2; exit 1; }
-    [ -f "$GH_STUB/merge-queued" ] || pr_update '.state = "MERGED" | .mergeCommit = {oid: "abc1234def5678"}'
-    ;;
-  "repo view") cat "$GH_STUB/owner" 2>/dev/null || echo someone ;;
-  "api user") cat "$GH_STUB/me" 2>/dev/null || echo someone ;;
-  api\ *)
-    shift
-    filter="." endpoint=""
-    while [ $# -gt 0 ]; do
-      case "$1" in
-        -H) shift 2 ;;
-        --jq) filter="$2"; shift 2 ;;
-        --paginate) shift ;;
-        *) endpoint="$1"; shift ;;
-      esac
-    done
-    case "$endpoint" in
-      repos/*/pulls/*/files) jq -r "$filter" "$GH_STUB/files.json" ;;
-      repos/*/contents/.workspace-kit.toml\?ref=*)
-        if [ -f "$GH_STUB/manifest-error" ]; then cat "$GH_STUB/manifest-error" >&2; exit 1; fi
-        [ -f "$GH_STUB/manifest.${endpoint##*ref=}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
-        cat "$GH_STUB/manifest.${endpoint##*ref=}"
-        ;;
-      repos/*/*) jq -n '{default_branch: "main"}' | jq -r "$filter" ;;
-      *) unknown api "$endpoint" ;;
-    esac
-    ;;
-  *) unknown "$@" ;;
+  *) echo "gh stand-in: no answer for '$*'; add it to test/stubs/gh" >&2; exit 64 ;;
 esac

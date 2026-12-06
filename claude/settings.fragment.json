@@ -1,11 +1,9 @@
 {
   "permissions": {
-    "allow": ["Bash(orca *)", "Bash(mise *)", "Bash(gh *)", "Bash(wk *)"]
+    "allow": ["Bash(orca *)", "Bash(gh *)", "Bash(wk *)"]
   },
   "hooks": {
-    "SessionStart": [{"matcher": "startup|resume", "hooks": [{"type": "command", "command": "__KIT__/hooks/session-start.sh"}]}],
     "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "__KIT__/hooks/check-command.sh"}]}],
-    "Stop": [{"hooks": [{"type": "command", "command": "__KIT__/hooks/stop.sh"}]}],
     "WorktreeCreate": [{"hooks": [{"type": "command", "command": "__KIT__/hooks/worktree-create.sh"}]}],
     "WorktreeRemove": [{"hooks": [{"type": "command", "command": "__KIT__/hooks/worktree-remove.sh"}]}]
   }

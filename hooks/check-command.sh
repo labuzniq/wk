@@ -17,7 +17,7 @@ while IFS=$'\t' read -r kind folder value; do
   case "$kind" in
     worktree-add)
       case "$folder/" in '?/'|/tmp/*|/private/tmp/*|/var/folders/*|/private/var/folders/*) continue ;; esac
-      block '`git worktree add` makes a worktree that Orca does not know. Create it through Orca instead: `orca worktree create --name <name> --issue <number>` (load the `orca-cli` skill for the other flags). A test that needs a plain git worktree makes it in a throwaway repo under /tmp or the folder `mktemp -d` gives.'
+      block '`git worktree add` makes a worktree that Orca does not know. Create it through Orca instead: `orca worktree create --name <name>` (load the `orca-cli` skill for the other flags). A test that needs a plain git worktree makes it in a throwaway repo under /tmp or the folder `mktemp -d` gives.'
       ;;
     push)
       [ "$value" != HEAD ] || value=$(git -C "$folder" branch --show-current 2>/dev/null)

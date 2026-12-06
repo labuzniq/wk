@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$GH_STUB/glab-calls"
+[ ! -f "$GH_STUB/down" ] || { echo "glab stand-in: could not reach the GitLab host" >&2; exit 1; }
+case "$*" in
+  "mr list --merged --source-branch "*" --output json") cat "$GH_STUB/merge-requests.json" ;;
+  *) echo "glab stand-in: no answer for '$*'; add it to test/stubs/glab" >&2; exit 64 ;;
+esac
