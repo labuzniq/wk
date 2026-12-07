@@ -16,5 +16,5 @@ Seven of Matt Pocock's skills stay, because pstack has no interview with the own
 ## Consequences
 
 - pstack is a Claude Code plugin, so the installer adds a marketplace and installs a plugin; `skills.txt` cannot pin it. `plugins.txt` pins the marketplace to one commit, and nothing moves that pin by itself.
-- A run without the owner stops at verified pull requests (the pstack playbook Autopilot stack). The playbook Autopilot full, which merges, runs only when the owner names it.
+- pstack merges only with the owner's permission, and has no rule for which pull request is safe to merge. `claude/CLAUDE.md` gives a standing permission and lists the pull requests that wait for the owner. The line between the two is whether a revert would undo the harm. pstack's Shipping and Autopilot full playbooks do the verification and the merge, so the kit still has no merge gate of its own.
 - On a Mac without `codex`, `agy` or `grok`, the pstack model sheet names Claude models only and the review panels have one provider.

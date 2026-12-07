@@ -39,7 +39,7 @@ On input a hook cannot read, it exits with code 1 and one line that says no rule
 | Write steps in the order a person does them (Language) | Needs to understand the steps. |
 | The agent runs the flow; the owner types no slash commands (Lifecycle) | It is about what the agent chooses to do, not about one tool call. |
 | Route build work into `pstack:poteto-mode`; pick `grill-with-ui` or `wayfinder` for thinking (Lifecycle) | Which step fits depends on what the owner asked for. |
-| For a run without the owner, use Autopilot stack; Autopilot full only when the owner names it (Lifecycle) | Whether the owner named it is not in a tool call. |
+| For a run without the owner, use Autopilot full; Autopilot stack when the owner names it (Lifecycle) | Whether the owner named it is not in a tool call. |
 | Say which skill is running; ask only what the skill asks (Lifecycle) | A hook does not see which skill the agent follows. `PreToolUse` input has no such field. |
 | Read `VISION.md` before planning; name the principle (Project guidance) | "Before planning" is not a tool call, and naming a principle is a matter of meaning. |
 | Read `GLOSSARY.md` and `docs/adr/` and use their words (Project guidance) | Same. |
@@ -57,7 +57,7 @@ On input a hook cannot read, it exits with code 1 and one line that says no rule
 | Read a repository or tool setting with a command before saying what it is (Git) | A hook does not see what the agent is about to claim. |
 | Check that a pull request is still open before pushing to its branch (Git) | A hook would need a network call to know the state of the pull request, and hooks make none. |
 | Run the review step of the pstack playbook before a pull request, and put its proof in the pull request (Git) | Which playbook the agent follows, and whether the proof shows that the change works, are not in a tool call. |
-| Merge a pull request only when the owner asks, or inside the pstack Autopilot full playbook when the owner named it (Git) | A hook does not know what the owner asked or which playbook runs. |
+| Merge your own pull request with the pstack Shipping playbook, unless it waits for the owner (Git) | Whether a revert would undo the harm of a change is a matter of meaning, and the state of CI (Continuous Integration) needs a network call. |
 
 ## Turn a check off
 
