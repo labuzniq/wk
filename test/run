@@ -12,7 +12,7 @@ need uv "brew install uv"
 # Scripts have no file extension, so they are found by their first line.
 starting_with() {
   git ls-files -co --exclude-standard | while read -r file; do
-    if [ -f "$file" ] && head -1 "$file" | grep -Eq "$1"; then echo "$file"; fi
+    if [ -f "$file" ] && grep -Eq "$1" <<<"$(head -1 "$file")"; then echo "$file"; fi
   done
 }
 python_files() { starting_with '^#!/usr/bin/env -S uv run --script$'; git ls-files -co --exclude-standard '*.py'; }
@@ -43,7 +43,7 @@ python_lint() { python_files | xargs uvx "ruff@$ruff" check; }
 every_script_is_linted() {
   local stray
   stray=$( { starting_with '^#!'; git ls-files -co --exclude-standard '*.sh'; } | sort -u | while read -r file; do
-    head -1 "$file" | grep -Eq "$linted" || echo "$file"
+    grep -Eq "$linted" <<<"$(head -1 "$file")" || echo "$file"
   done)
   [ -z "$stray" ] || { echo "$stray"; return 1; }
 }
