@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0004-infinitary-runs-the-work.md
 ---
 
 # pstack is the only router for build work
