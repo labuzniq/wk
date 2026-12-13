@@ -1,10 +1,5 @@
 {
   "permissions": {
-    "allow": ["Bash(orca *)", "Bash(gh *)", "Bash(wk *)"]
-  },
-  "hooks": {
-    "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "__KIT__/hooks/check-command.sh"}]}],
-    "WorktreeCreate": [{"hooks": [{"type": "command", "command": "__KIT__/hooks/worktree-create.sh"}]}],
-    "WorktreeRemove": [{"hooks": [{"type": "command", "command": "__KIT__/hooks/worktree-remove.sh"}]}]
+    "allow": ["Bash(gh *)", "Bash(wk *)"]
   }
 }
