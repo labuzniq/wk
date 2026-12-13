@@ -59,6 +59,15 @@ changes() { grep -E '^(wrote|removed|added|merged|linked|backed up|installed) ' 
   is "$(snapshot)" "$before"
 }
 
+@test "the note the old installer wrote under the import goes with it" {
+  mkdir -p "$HOME/.claude"
+  note='<!-- This file is yours: install.sh never replaces it. Keep the @ line above, it loads the instructions the kit shares. Write your own rules below. -->'
+  printf '%s\n\n# My instructions\n\n%s\n\n- my own rule\n' "$import" "$note" > "$mine"
+  install
+  [ "$status" -eq 0 ]
+  is "$(cat "$mine")" $'# My instructions\n\n- my own rule'
+}
+
 @test "instructions that are a link into the person's own files stay a link, and the backup holds the old text" {
   mkdir -p "$HOME/.claude" "$HOME/dotfiles"
   printf '%s\n\n- my own rule\n' "$import" > "$HOME/dotfiles/claude.md"

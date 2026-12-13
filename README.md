@@ -33,6 +33,8 @@ macOS, Claude Code, [Infinitary](https://github.com/infinitary-labs/infinitary-a
 
 The installer can be run again at any time; a second run changes nothing.
 
+When you update the kit with `git pull`, run `install.sh` again before you start Claude Code. Until then, `~/.claude/settings.json` can still name hook scripts that the update deleted.
+
 **It changes your Claude Code setup.** In this order, it:
 
 1. Writes `~/.config/workspace-kit/config.toml` with the kit's folder.

@@ -34,11 +34,12 @@ fi
 mkdir -p "$claude_dir"
 personal="$claude_dir/CLAUDE.md"
 import="@${kit// /\\ }/claude/CLAUDE.md"
+note='<!-- This file is yours: install.sh never replaces it. Keep the @ line above, it loads the instructions the kit shares. Write your own rules below. -->'
 if [ -f "$personal" ] && grep -qxF "$import" "$personal"; then
   mkdir -p "$backup_dir"
   cp -L "$personal" "$backup_dir/"
   echo "backed up $personal to $backup_dir"
-  text=$(grep -vxF "$import" "$personal" | sed '/./,$!d' || true)
+  text=$(grep -vxF -e "$import" -e "$note" "$personal" | sed '/./,$!d' | cat -s || true)
   printf '%s\n' "$text" > "$personal"
   echo "removed the import of the kit's old shared instructions from $personal; your text is kept"
 fi
