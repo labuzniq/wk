@@ -367,3 +367,18 @@ New facts for the smaller kit:
 - confirmed by test only (`test/worktree-cleanup.bats`, with a stand-in for `orca` and `gh`): `wk worktree-cleanup` checks the worktrees of every git repo Orca knows, from any folder. No run against the real Orca was made for this change.
 - by design, not a fact about Orca: without a card status, a new worktree with no commit of its own looks the same as a merged one. The cleanup keeps such a worktree until its `.git` file is one day old. A worktree whose pull request is merged for its newest commit is removed without that wait.
 - open: that the three manual Orca settings of the removed `docs/orca-settings.md` (agent status hooks, orchestration, board sync) are not needed for worktree creation alone. Read from what each setting does; not tested with the settings switched off.
+
+## Infinitary replaces Orca (2026-12-13)
+
+Read in the source of `infinitary-labs/infinitary-apps` at its commit of 2026-12-13, release `0.8.19-alpha.185`. Not tested in a live session unless the line says so.
+
+- source: crewmate and first mate sessions start with `settingSources: []`, `strictMcpConfig: true` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (`src/core/claude/claudeSessionOptions.ts`). User and plugin hooks, agents and MCP servers do not load.
+- source: the "Global instructions and skills" switch (Settings → Intelligence) is off by default. With it on, a new crewmate session reads the first of `~/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, and the skills in `~/.agents/skills` and `~/.claude/skills` (`docs/personal-resources.md`). The first mate reads none of them.
+- source: the instructions file is read as plain text (`src/core/session/personalResources.ts`), so an `@` import line arrives as that line, not as the imported file.
+- source: an enabled Claude Code plugin reaches a crewmate as its skills only: "No hook, MCP server, agent, command ... of a plugin reaches a crewmate" (`docs/personal-resources.md`).
+- source: only `PreToolUse` and `PostToolUse` hooks from user settings can run, each after the owner turns it on; `SessionStart` and other events are listed as Not run (`docs/hooks.md`).
+- source: Infinitary makes its own worktrees with `git worktree add` (`src/core/workspace/workspaceService.ts`), so a `WorktreeCreate` hook is never called.
+- source: `AskUserQuestion` appears nowhere in `src/` or `docs/`. A crewmate reaches the owner through cards; a question card declares `asking: true` and holds form questions with a recommended option (`src/core/prompts/cardContract.ts`), and the owner's reply under a card goes to its author (`docs/card-threads.md`).
+- source: no pstack skill declares hooks in its front matter, so Infinitary does not refuse any of them (checked against pstack 1.22.0).
+- source: the switch is a row in the `settings` table of the app's SQLite database (`src/core/storage/settingsStore.ts`); on this machine that is `~/Library/Application Support/infinitary/firstmate.db`, open while the app runs. The installer does not write to it; the owner turns the switch on in the app or asks the first mate.
+- open: that a crewmate runs a `grilling` round trip on question cards. Needs a live run.
